@@ -11,11 +11,73 @@
     <string name="nav_back">Navigate back</string>
 
     <!-- Placeholder Screen Copy (Ticket #34 Foundation) -->
-    <string name="garden_placeholder_subtitle">Your 3x3 garden bed is ready for planting soon.</string>
     <string name="shop_placeholder_subtitle">Browse seeds and grow your tiny garden.</string>
     <string name="collection_placeholder_subtitle">Track discovered plants and harvest counts.</string>
     <string name="settings_placeholder_subtitle">Customize appearance, sound, and haptics.</string>
     <string name="settings_open_about">About Simple Tiny Garden</string>
+
+    <!-- Plant Names & Growth Stages -->
+    <string name="plant_carrot">Carrot</string>
+    <string name="plant_strawberry">Strawberry</string>
+    <string name="plant_sunflower">Sunflower</string>
+    <string name="plant_tomato">Tomato</string>
+    <string name="plant_pumpkin">Pumpkin</string>
+
+    <string name="stage_empty">Empty</string>
+    <string name="stage_planted_seed">Water</string>
+    <string name="stage_sprout">Sprout</string>
+    <string name="stage_growing">Growing</string>
+    <string name="stage_mature">Mature</string>
+    <string name="stage_ready">Ready!</string>
+
+    <!-- Numeric & Countdown Formatting -->
+    <string name="countdown_seconds">%1$ds</string>
+    <string name="countdown_minutes_seconds">%1$d:%2$02d</string>
+    <string name="reward_coins_short">+%1$d</string>
+    <string name="seed_cost_coins">%1$d</string>
+    <string name="coins_label">%1$d coins</string>
+
+    <!-- Garden Screen HUD & Quick Seed Selector -->
+    <string name="garden_title">Tiny Garden</string>
+    <string name="cd_coin_balance">Coin balance: %1$d coins</string>
+    <string name="cd_open_settings">Open settings</string>
+    <string name="quick_seed_section_title">Active seed</string>
+    <string name="quick_action_shop">Shop</string>
+    <string name="quick_action_collection">Collection</string>
+    <string name="seed_locked_badge">Need %1$d</string>
+    <string name="seed_free_badge">Free</string>
+    <string name="cd_seed_option_affordable">%1$s seed, %2$d coins, grows in %3$s, earns %4$d coins. %5$s</string>
+    <string name="cd_seed_option_free">%1$s seed, free recovery, grows in %2$s, earns %3$d coins. %4$s</string>
+    <string name="cd_seed_option_unaffordable">%1$s seed, %2$d coins, not enough coins yet. %3$s</string>
+    <string name="cd_seed_state_selected">Currently selected.</string>
+    <string name="cd_seed_state_not_selected">Tap to select.</string>
+
+    <!-- Garden Contextual Guidance Banner -->
+    <string name="banner_free_recovery_ready">Low on coins? Tap any empty plot for a free Carrot seed.</string>
+    <string name="banner_free_recovery_switch">Low on coins? Select Carrot to plant a free recovery seed.</string>
+    <string name="banner_action_use_free_carrot">Select free Carrot</string>
+    <string name="banner_ready_single">1 plant is ready to harvest! Tap it to collect coins.</string>
+    <string name="banner_ready_multiple">%1$d plants are ready to harvest! Tap them to collect coins.</string>
+    <string name="banner_needs_water_single">Tap your planted seed to water it and start growing.</string>
+    <string name="banner_needs_water_multiple">%1$d planted seeds need water. Tap them to start growing.</string>
+    <string name="banner_growing">Growing nicely! Next harvest ready in %1$s.</string>
+    <string name="banner_plant_prompt">Tap any empty plot to plant %1$s (%2$d coins).</string>
+    <string name="banner_plant_unaffordable">Need more coins for %1$s (%2$d coins). Pick a cheaper seed below or open Shop.</string>
+
+    <!-- Plot Accessibility Descriptions -->
+    <string name="cd_plot_empty">Plot %1$d, empty. Tap to plant %2$s.</string>
+    <string name="cd_plot_planted">Plot %1$d, %2$s seed planted. Tap to water.</string>
+    <string name="cd_plot_growing">Plot %1$d, %2$s, %3$s, %4$s remaining. Tap for status.</string>
+    <string name="cd_plot_ready">Plot %1$d, %2$s ready to harvest for %3$d coins. Tap to harvest.</string>
+
+    <!-- Non-blocking Plot Feedback -->
+    <string name="feedback_still_growing">%1$s (%2$s) &#8211; %3$s remaining</string>
+    <string name="feedback_harvested">Harvested %1$s for +%2$d coins</string>
+    <string name="feedback_harvested_discovery">New discovery! Harvested %1$s for +%2$d coins</string>
+    <string name="feedback_insufficient_coins">Need %1$d coins for %2$s (you have %3$d).</string>
+    <string name="feedback_insufficient_coins_recovery">Need %1$d coins for %2$s. Select Carrot for a free seed!</string>
+    <string name="feedback_action_shop">Shop</string>
+    <string name="feedback_action_carrot">Use Carrot</string>
 
     <!-- About Screen -->
     <string name="about_tagline">A calm, cozy miniature garden built to play offline.</string>

@@ -14,7 +14,9 @@ import com.happypuppy.simpletinygarden.domain.repository.GardenRepository
 import com.happypuppy.simpletinygarden.domain.repository.PreferencesRepository
 import com.happypuppy.simpletinygarden.domain.time.SystemTimeProvider
 import com.happypuppy.simpletinygarden.domain.time.TimeProvider
+import com.happypuppy.simpletinygarden.presentation.garden.GardenViewModel
 import org.koin.android.ext.koin.androidContext
+import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
 /** Persistence and preference bindings. */
@@ -43,7 +45,17 @@ val domainModule = module {
 }
 
 /** ViewModel bindings (populated in Tickets #37-#38). */
-val presentationModule = module { }
+val presentationModule = module {
+    viewModel {
+        GardenViewModel(
+            savedStateHandle = get(),
+            gardenRepository = get(),
+            timeProvider = get(),
+            growthCalculator = get(),
+            gardenRules = get(),
+        )
+    }
+}
 
 /** Ordered list of all Koin modules loaded by [com.happypuppy.simpletinygarden.TinyGardenApplication]. */
 val appModules = listOf(

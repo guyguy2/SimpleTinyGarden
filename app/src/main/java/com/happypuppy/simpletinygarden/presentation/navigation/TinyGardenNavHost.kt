@@ -28,7 +28,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.happypuppy.simpletinygarden.R
 import com.happypuppy.simpletinygarden.presentation.collection.CollectionScreen
-import com.happypuppy.simpletinygarden.presentation.garden.GardenScreen
+import com.happypuppy.simpletinygarden.presentation.garden.GardenRoot
 import com.happypuppy.simpletinygarden.presentation.settings.AboutScreen
 import com.happypuppy.simpletinygarden.presentation.settings.SettingsScreen
 import com.happypuppy.simpletinygarden.presentation.shop.ShopScreen
@@ -77,6 +77,16 @@ fun TinyGardenNavHost(
         it.hasRoute<TinyGardenRoute.About>()
     } != true
 
+    val navigateTopLevel: (TinyGardenRoute) -> Unit = { route ->
+        navController.navigate(route) {
+            popUpTo(navController.graph.findStartDestination().id) {
+                saveState = true
+            }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
@@ -92,15 +102,7 @@ fun TinyGardenNavHost(
                         val label = stringResource(tab.labelRes)
                         NavigationBarItem(
                             selected = selected,
-                            onClick = {
-                                navController.navigate(tab.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
-                                    }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
+                            onClick = { navigateTopLevel(tab.route) },
                             icon = {
                                 Icon(
                                     imageVector = tab.icon,
@@ -122,7 +124,11 @@ fun TinyGardenNavHost(
                 .padding(innerPadding),
         ) {
             composable<TinyGardenRoute.Garden> {
-                GardenScreen()
+                GardenRoot(
+                    onOpenShop = { navigateTopLevel(TinyGardenRoute.Shop) },
+                    onOpenCollection = { navigateTopLevel(TinyGardenRoute.Collection) },
+                    onOpenSettings = { navigateTopLevel(TinyGardenRoute.Settings) },
+                )
             }
             composable<TinyGardenRoute.Shop> {
                 ShopScreen()

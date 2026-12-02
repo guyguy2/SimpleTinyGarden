@@ -1,10 +1,13 @@
 package com.happypuppy.simpletinygarden.sim
 
 import com.happypuppy.simpletinygarden.domain.model.GardenPlot
+import com.happypuppy.simpletinygarden.domain.model.GardenUpgrades
+import com.happypuppy.simpletinygarden.domain.model.MilestoneId
 import com.happypuppy.simpletinygarden.domain.model.PlantCatalog
 import com.happypuppy.simpletinygarden.domain.model.PlantType
 import com.happypuppy.simpletinygarden.domain.model.PlotActionResult
 import com.happypuppy.simpletinygarden.domain.model.PlotStage
+import com.happypuppy.simpletinygarden.domain.model.UpgradeType
 import com.happypuppy.simpletinygarden.domain.time.TimeProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -19,7 +22,10 @@ class GardenSimulationTest {
     @Test
     fun plantWaterGrowAndHarvestUpdatesCoinsAndDiscovery() {
         val clock = FakeTimeProvider(1_000_000L)
-        val sim = GardenSimulation(timeProvider = clock)
+        val sim = GardenSimulation(
+            timeProvider = clock,
+            goldenRollProvider = { 0.99f }, // deterministic non-golden
+        )
         sim.startGame()
         assertEquals(GamePhase.PLAYING, sim.phase)
         assertEquals(50, sim.state.coins)
@@ -38,13 +44,11 @@ class GardenSimulationTest {
         assertTrue(events.any { it is GardenEvent.PlotWatered })
         events.clear()
 
-        // Advance past carrot growth duration (30s)
         clock.nowMs += 30_000L
         sim.tick(0.016f, clock.nowMs)
         sim.drainEvents(events)
         assertEquals(1, events.count { it is GardenEvent.PlotBecameReady })
 
-        // Second tick must not re-emit PlotBecameReady
         events.clear()
         sim.tick(0.016f, clock.nowMs + 1_000L)
         sim.drainEvents(events)
@@ -54,10 +58,67 @@ class GardenSimulationTest {
         assertTrue(harvested is PlotActionResult.Harvested)
         val res = harvested as PlotActionResult.Harvested
         assertTrue(res.isFirstDiscovery)
+        assertFalse(res.isGolden)
         assertEquals(55, sim.state.coins)
         assertEquals(1, sim.discoveredCount())
         assertEquals(1, sim.totalHarvests())
         assertTrue(sim.state.plots[0].isEmpty)
+        assertTrue(sim.isMilestoneUnlocked(MilestoneId.FIRST_HARVEST))
+    }
+
+    @Test
+    fun goldenCropDoublesRewardAndUnlocksGoldenMilestone() {
+        val clock = FakeTimeProvider(1_000_000L)
+        val sim = GardenSimulation(
+            timeProvider = clock,
+            goldenRollProvider = { 0.01f }, // always golden
+        )
+        sim.startGame()
+        sim.tapPlot(0, clock.nowMs)
+        sim.tapPlot(0, clock.nowMs)
+        assertTrue(sim.state.plots[0].isGolden)
+
+        clock.nowMs += 30_000L
+        val res = sim.tapPlot(0, clock.nowMs) as PlotActionResult.Harvested
+        assertTrue(res.isGolden)
+        assertEquals(20, res.rewardCoins)
+        assertEquals(65, sim.state.coins)
+        assertEquals(1, sim.totalGoldenHarvests())
+        assertTrue(sim.isMilestoneUnlocked(MilestoneId.FIRST_GOLDEN))
+        assertTrue(sim.claimMilestone(MilestoneId.FIRST_GOLDEN))
+        assertEquals(125, sim.state.coins)
+        assertFalse(sim.claimMilestone(MilestoneId.FIRST_GOLDEN)) // prevents double claim
+    }
+
+    @Test
+    fun upgradesApplyWaterAllHarvestAllCompostAndCostCaps() {
+        val clock = FakeTimeProvider(2_000_000L)
+        val sim = GardenSimulation(
+            timeProvider = clock,
+            initialSnapshot = GardenSaveSnapshot(coins = 500),
+            goldenRollProvider = { 0.99f },
+        )
+        sim.startGame()
+
+        assertTrue(sim.purchaseUpgrade(UpgradeType.WATER_ALL_CAN)) // -80 -> 420
+        assertTrue(sim.purchaseUpgrade(UpgradeType.HARVEST_BASKET)) // -120 -> 300
+        assertTrue(sim.purchaseUpgrade(UpgradeType.RICH_COMPOST)) // -60 -> 240 (0.85x duration)
+        assertFalse(sim.purchaseUpgrade(UpgradeType.WATER_ALL_CAN)) // already maxed
+        assertEquals(240, sim.state.coins)
+
+        // Plant 3 plots and waterAll
+        sim.tapPlot(0, clock.nowMs)
+        sim.tapPlot(1, clock.nowMs)
+        sim.tapPlot(2, clock.nowMs)
+        assertEquals(3, sim.waterAll(clock.nowMs))
+        assertEquals(0, sim.waterAll(clock.nowMs))
+
+        // Carrot with Lv1 compost = 30_000 * 0.85 = 25_500ms
+        clock.nowMs += 25_500L
+        val harvestedCount = sim.harvestAll(clock.nowMs)
+        assertEquals(3, harvestedCount)
+        // 240 - 15 (3 carrots) + 3 * 11 (Basket +10%) = 258
+        assertEquals(258, sim.state.coins)
     }
 
     @Test
@@ -101,7 +162,7 @@ class GardenSimulationTest {
     }
 
     @Test
-    fun resetGardenRestoresStarterCoinsEmptyPlotsAndZeroStats() {
+    fun resetGardenRestoresStarterCoinsEmptyPlotsUpgradesAndMilestones() {
         val clock = FakeTimeProvider(1_000_000L)
         val sim = GardenSimulation(
             timeProvider = clock,
@@ -109,8 +170,12 @@ class GardenSimulationTest {
                 coins = 120,
                 selectedPlant = PlantType.TOMATO,
                 plots = List(PlantCatalog.PLOT_COUNT) { idx ->
-                    if (idx == 0) GardenPlot(0, PlantType.TOMATO, 100L, 200L) else GardenPlot(idx)
+                    if (idx == 0) GardenPlot(0, PlantType.TOMATO, 100L, 200L, isGolden = true) else GardenPlot(idx)
                 },
+                upgrades = GardenUpgrades(waterAllUnlocked = true, compostLevel = 2),
+                unlockedMilestones = setOf(MilestoneId.FIRST_HARVEST),
+                claimedMilestones = setOf(MilestoneId.FIRST_HARVEST),
+                maxSimultaneousPlanted = 9,
             ),
         )
         sim.resetGarden()
@@ -119,5 +184,8 @@ class GardenSimulationTest {
         assertTrue(sim.state.plots.all { it.isEmpty })
         assertEquals(0, sim.discoveredCount())
         assertEquals(0, sim.totalHarvests())
+        assertEquals(GardenUpgrades(), sim.upgrades)
+        assertTrue(sim.unlockedMilestones.isEmpty())
+        assertTrue(sim.claimedMilestones.isEmpty())
     }
 }

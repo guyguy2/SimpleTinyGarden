@@ -24,6 +24,7 @@ sealed interface PlotActionResult {
         val rewardCoins: Int,
         val newCoinBalance: Int,
         val isFirstDiscovery: Boolean,
+        val isGolden: Boolean = false,
     ) : PlotActionResult
 
     data class StillGrowing(

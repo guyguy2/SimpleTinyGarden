@@ -11,7 +11,7 @@ import org.junit.Test
 class PlantCatalogTest {
 
     @Test
-    fun catalog_containsAllFivePlantsWithExpectedBalances() {
+    fun catalog_containsAllEightPlantsWithExpectedBalances() {
         val expectedConfigs = listOf(
             ExpectedPlantBalance(
                 type = PlantType.CARROT,
@@ -22,12 +22,28 @@ class PlantCatalogTest {
                 netProfit = 5,
             ),
             ExpectedPlantBalance(
+                type = PlantType.RADISH,
+                seedCost = 8,
+                growthDurationMs = 45_000L,
+                growthDurationSeconds = 45,
+                harvestReward = 16,
+                netProfit = 8,
+            ),
+            ExpectedPlantBalance(
                 type = PlantType.STRAWBERRY,
                 seedCost = 10,
                 growthDurationMs = 60_000L,
                 growthDurationSeconds = 60,
                 harvestReward = 20,
                 netProfit = 10,
+            ),
+            ExpectedPlantBalance(
+                type = PlantType.BLUEBERRY,
+                seedCost = 12,
+                growthDurationMs = 90_000L,
+                growthDurationSeconds = 90,
+                harvestReward = 26,
+                netProfit = 14,
             ),
             ExpectedPlantBalance(
                 type = PlantType.SUNFLOWER,
@@ -53,9 +69,17 @@ class PlantCatalogTest {
                 harvestReward = 70,
                 netProfit = 40,
             ),
+            ExpectedPlantBalance(
+                type = PlantType.WATERMELON,
+                seedCost = 50,
+                growthDurationMs = 420_000L,
+                growthDurationSeconds = 420,
+                harvestReward = 125,
+                netProfit = 75,
+            ),
         )
 
-        assertEquals(5, PlantCatalog.plants.size)
+        assertEquals(8, PlantCatalog.plants.size)
         assertEquals(PlantType.entries.toSet(), PlantCatalog.plants.map { it.type }.toSet())
 
         expectedConfigs.forEach { expected ->

@@ -15,24 +15,32 @@ class GardenSprites {
     val seeds: Texture = loadTexture("sprites/prop_seeds.png")
     val sprout: Texture = loadTexture("sprites/prop_sprout.png")
     val wateringCan: Texture = loadTexture("sprites/prop_watering_can.png")
+    val goldCan: Texture = loadTexture("sprites/prop_gold_can.png")
+    val compost: Texture = loadTexture("sprites/prop_compost.png")
     val coin: Texture = loadTexture("sprites/prop_coin.png")
     val butterfly: Texture = loadTexture("sprites/prop_butterfly.png")
     val happyPuppyLogo: Texture = loadTexture("images/happy_puppy_logo.png")
 
     private val growingTextures: Map<PlantType, Texture> = mapOf(
         PlantType.CARROT to loadTexture("sprites/carrot_growing.png"),
+        PlantType.RADISH to loadTexture("sprites/radish_growing.png"),
         PlantType.STRAWBERRY to loadTexture("sprites/strawberry_growing.png"),
+        PlantType.BLUEBERRY to loadTexture("sprites/blueberry_growing.png"),
         PlantType.SUNFLOWER to loadTexture("sprites/sunflower_growing.png"),
         PlantType.TOMATO to loadTexture("sprites/tomato_growing.png"),
         PlantType.PUMPKIN to loadTexture("sprites/pumpkin_growing.png"),
+        PlantType.WATERMELON to loadTexture("sprites/watermelon_growing.png"),
     )
 
     private val readyTextures: Map<PlantType, Texture> = mapOf(
         PlantType.CARROT to loadTexture("sprites/carrot_ready.png"),
+        PlantType.RADISH to loadTexture("sprites/radish_ready.png"),
         PlantType.STRAWBERRY to loadTexture("sprites/strawberry_ready.png"),
+        PlantType.BLUEBERRY to loadTexture("sprites/blueberry_ready.png"),
         PlantType.SUNFLOWER to loadTexture("sprites/sunflower_ready.png"),
         PlantType.TOMATO to loadTexture("sprites/tomato_ready.png"),
         PlantType.PUMPKIN to loadTexture("sprites/pumpkin_ready.png"),
+        PlantType.WATERMELON to loadTexture("sprites/watermelon_ready.png"),
     )
 
     fun soil(isWatered: Boolean): Texture = if (isWatered) soilWet else soilDry
@@ -60,6 +68,8 @@ class GardenSprites {
         seeds.dispose()
         sprout.dispose()
         wateringCan.dispose()
+        goldCan.dispose()
+        compost.dispose()
         coin.dispose()
         butterfly.dispose()
         happyPuppyLogo.dispose()

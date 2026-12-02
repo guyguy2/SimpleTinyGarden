@@ -40,6 +40,7 @@ class GardenAudioController {
             "select_seed",
             "insufficient",
             "ui_click",
+            "upgrade",
         )
         for (name in names) {
             val file = Gdx.files.internal("sfx/$name.wav")
@@ -82,7 +83,7 @@ class GardenAudioController {
                     vibrate(16)
                 }
                 is GardenEvent.PlotHarvested -> {
-                    if (ev.isFirstDiscovery) {
+                    if (ev.isGolden || ev.isFirstDiscovery) {
                         play("discovery", 0.96f, 80L)
                         addTrauma(0.35f)
                         vibrate(36)
@@ -102,6 +103,28 @@ class GardenAudioController {
                     play("insufficient", 0.86f, 80L)
                     addTrauma(0.28f)
                     vibrate(28)
+                }
+                is GardenEvent.UpgradePurchased -> {
+                    play("upgrade", 0.96f, 80L)
+                    addTrauma(0.25f)
+                    vibrate(30)
+                }
+                is GardenEvent.MilestoneUnlocked -> {
+                    play("ready_chime", 0.88f, 120L)
+                }
+                is GardenEvent.MilestoneClaimed -> {
+                    play("upgrade", 0.98f, 80L)
+                    addTrauma(0.30f)
+                    vibrate(32)
+                }
+                is GardenEvent.WaterAllTriggered -> {
+                    play("water", 0.96f, 60L)
+                    vibrate(24)
+                }
+                is GardenEvent.HarvestAllTriggered -> {
+                    play(if (ev.goldenCount > 0) "discovery" else "harvest", 0.98f, 60L)
+                    addTrauma(0.32f)
+                    vibrate(34)
                 }
                 is GardenEvent.GardenReset -> {
                     play("ui_click", 0.85f, 60L)

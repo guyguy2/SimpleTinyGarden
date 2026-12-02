@@ -105,6 +105,26 @@ class SimpleTinyGardenGdxGame(
                 simulation.selectSeed(plantType)
                 persistGarden()
             },
+            onPurchaseUpgrade = { upgradeType ->
+                if (simulation.purchaseUpgrade(upgradeType)) {
+                    persistGarden()
+                }
+            },
+            onClaimMilestone = { id ->
+                if (simulation.claimMilestone(id)) {
+                    persistGarden()
+                }
+            },
+            onWaterAll = {
+                if (simulation.waterAll(timeProvider.nowEpochMs()) > 0) {
+                    persistGarden()
+                }
+            },
+            onHarvestAll = {
+                if (simulation.harvestAll(timeProvider.nowEpochMs()) > 0) {
+                    persistGarden()
+                }
+            },
             onUpdateSettings = { next -> applySettings(next) },
             onResetGarden = {
                 simulation.resetGarden()
@@ -115,6 +135,7 @@ class SimpleTinyGardenGdxGame(
             onUiClick = { audio.playUiClick() },
         ).apply {
             settings = savedSettings
+            syncSeedPageFor(simulation.state.selectedPlant)
         }
 
         inputController = GardenInputController(
@@ -149,7 +170,7 @@ class SimpleTinyGardenGdxGame(
                 hudAndModals.openSettings()
                 return
             }
-            ActiveSheet.SHOP, ActiveSheet.COLLECTION, ActiveSheet.SETTINGS -> {
+            ActiveSheet.SHOP, ActiveSheet.COLLECTION, ActiveSheet.MILESTONES, ActiveSheet.SETTINGS -> {
                 hudAndModals.closeSheet()
                 return
             }

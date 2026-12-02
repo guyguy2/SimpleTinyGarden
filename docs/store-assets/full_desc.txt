@@ -1,0 +1,13 @@
+Simple Tiny Garden is a calm, cozy, offline-first 16-bit pocket gardening game built for relaxed tap-and-drag play on Android.
+
+Start with a 3x3 raised wooden garden bed, 50 coins, and Carrot seeds. Sow seeds, water them to start growing, watch your pixel-art crops sway in the sunlit meadow, and harvest coins at your own pace. Plants grow deterministically from persisted timestamps even while the app is closed and never wither or die from neglect.
+
+KEY FEATURES
+- 8 16-bit pixel-art crops: Grow Carrot (30s), Radish (45s), Strawberry (1m), Blueberry (1m 30s), Sunflower (2m), Tomato (3m), Pumpkin (5m), and Watermelon (7m), each with distinct growing and harvest artwork.
+- Effortless tap or drag tending: Tap individual plots or glide a finger smoothly across the 3x3 bed to sow, water, or harvest multiple plots in one motion.
+- 4 permanent garden upgrades: Spend your harvest coins in the Shop on the Copper Water Can (unlocks one-tap Water All), Harvest Basket (unlocks Harvest All plus +10% harvest coins), Rich Compost (up to 45% faster growth), and Golden Clover (up to 30% chance of rare Golden crops).
+- Rare Golden harvests: Watered crops can bloom with a radiant golden glow worth 2x harvest coins, tracked per species in your Plant Collection.
+- 6 cozy Garden Goals: Unlock and claim bonus coin milestones for your First Harvest, Green Thumb, Full Garden Bed, Botanist, Master Gardener, and Golden Touch.
+- Zero soft-lock guarantee: If you ever run below 5 coins with an empty bed, Carrot seeds become free automatically.
+- Cozy 16-bit audio and accessibility: 9 normalized retro sound effects, a gentle looping 108 BPM pastoral chiptune soundtrack, optional haptics, tabular digits, and Reduced Motion support (honoring both Android system settings and an in-game toggle).
+- 100% offline and private: Zero ads, zero tracking, zero accounts, zero in-app purchases, and zero internet permission required.

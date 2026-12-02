@@ -7,8 +7,11 @@ import com.badlogic.gdx.graphics.g2d.GlyphLayout
 import com.badlogic.gdx.graphics.g2d.SpriteBatch
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer
 import com.happypuppy.simpletinygarden.data.GameSettings
+import com.happypuppy.simpletinygarden.domain.model.MilestoneCatalog
+import com.happypuppy.simpletinygarden.domain.model.MilestoneId
 import com.happypuppy.simpletinygarden.domain.model.PlantCatalog
 import com.happypuppy.simpletinygarden.domain.model.PlantType
+import com.happypuppy.simpletinygarden.domain.model.UpgradeType
 import com.happypuppy.simpletinygarden.render.GardenLayout
 import com.happypuppy.simpletinygarden.render.GardenSprites
 import com.happypuppy.simpletinygarden.render.HitRect
@@ -26,13 +29,19 @@ enum class ActiveSheet {
     NONE,
     SHOP,
     COLLECTION,
+    MILESTONES,
     SETTINGS,
     CONFIRM_RESET,
     ABOUT,
 }
 
+enum class ShopTab {
+    SEEDS,
+    UPGRADES,
+}
+
 /**
- * HappyPuppyApps Option A dark-first HUD, Quick Seed Bar, and input-isolated modal sheets.
+ * HappyPuppyApps Option A dark-first HUD, Quick Actions, Paged Quick Seed Bar, and modals.
  */
 class GardenHudAndModals(
     private val buildInfo: AppBuildInfo,
@@ -40,6 +49,10 @@ class GardenHudAndModals(
     private val onStartGame: () -> Unit,
     private val onResumeGame: () -> Unit,
     private val onSelectSeed: (PlantType) -> Unit,
+    private val onPurchaseUpgrade: (UpgradeType) -> Unit,
+    private val onClaimMilestone: (MilestoneId) -> Unit,
+    private val onWaterAll: () -> Unit,
+    private val onHarvestAll: () -> Unit,
     private val onUpdateSettings: (GameSettings) -> Unit,
     private val onResetGarden: () -> Unit,
     private val onRateApp: () -> Unit,
@@ -49,6 +62,15 @@ class GardenHudAndModals(
     var activeSheet: ActiveSheet = ActiveSheet.NONE
         private set
 
+    var shopTab: ShopTab = ShopTab.SEEDS
+        private set
+
+    var seedPage: Int = 0
+        private set
+
+    var shopSeedPage: Int = 0
+        private set
+
     var settings: GameSettings = GameSettings()
 
     private var leftX = 0f
@@ -56,14 +78,19 @@ class GardenHudAndModals(
     private var fullW = GardenLayout.WORLD_W
     private var fullH = GardenLayout.WORLD_H
 
-    // Modal hit rectangles
     private val modalCard = HitRect()
     private val primaryBtn = HitRect()
     private val secondaryBtn = HitRect()
     private val tertiaryBtn = HitRect()
     private val closeSheetBtnRect = HitRect()
 
-    private val shopSelectRects = Array(PlantType.entries.size) { HitRect() }
+    private val shopTabSeedsRect = HitRect()
+    private val shopTabUpgradesRect = HitRect()
+    private val shopPrevPageRect = HitRect()
+    private val shopNextPageRect = HitRect()
+    private val shopSeedActionRects = Array(4) { HitRect() }
+    private val shopUpgradeActionRects = Array(UpgradeType.entries.size) { HitRect() }
+    private val milestoneActionRects = Array(MilestoneCatalog.all.size) { HitRect() }
 
     private val soundRowRect = HitRect()
     private val musicRowRect = HitRect()
@@ -77,6 +104,9 @@ class GardenHudAndModals(
 
     private val scratchColor = Color()
     private val mutedGreen = Color(0.08f, 0.24f, 0.19f, 1f)
+    private val mutedGold = Color(0.28f, 0.20f, 0.06f, 1f)
+    private val waterBtnBg = Color(0.09f, 0.30f, 0.48f, 0.96f)
+    private val harvestBtnBg = Color(0.08f, 0.34f, 0.22f, 0.96f)
     private val dimWhite = Color(1f, 1f, 1f, 0.28f)
 
     val hasModalOpen: Boolean
@@ -93,7 +123,8 @@ class GardenHudAndModals(
         activeSheet = ActiveSheet.NONE
     }
 
-    fun openShop() {
+    fun openShop(tab: ShopTab = ShopTab.SEEDS) {
+        shopTab = tab
         activeSheet = ActiveSheet.SHOP
     }
 
@@ -101,8 +132,19 @@ class GardenHudAndModals(
         activeSheet = ActiveSheet.COLLECTION
     }
 
+    fun openMilestones() {
+        activeSheet = ActiveSheet.MILESTONES
+    }
+
     fun openSettings() {
         activeSheet = ActiveSheet.SETTINGS
+    }
+
+    fun syncSeedPageFor(plantType: PlantType) {
+        val index = PlantCatalog.plants.indexOfFirst { it.type == plantType }
+        if (index >= 0) {
+            seedPage = index / GardenLayout.SEEDS_PER_PAGE
+        }
     }
 
     fun render(
@@ -115,12 +157,14 @@ class GardenHudAndModals(
     ) {
         renderTopHud(shapes, batch, font, layout, sim)
         renderStatusBanner(shapes, batch, font, layout, sim, nowEpochMs)
+        renderQuickActions(shapes, batch, font, layout, sim, nowEpochMs)
         renderQuickSeedBar(shapes, batch, font, layout, sim)
 
         if (activeSheet != ActiveSheet.NONE) {
             when (activeSheet) {
                 ActiveSheet.SHOP -> renderShopModal(shapes, batch, font, layout, sim)
                 ActiveSheet.COLLECTION -> renderCollectionModal(shapes, batch, font, layout, sim)
+                ActiveSheet.MILESTONES -> renderMilestonesModal(shapes, batch, font, layout, sim)
                 ActiveSheet.SETTINGS -> renderSettingsModal(shapes, batch, font, layout)
                 ActiveSheet.CONFIRM_RESET -> renderConfirmResetModal(shapes, batch, font, layout)
                 ActiveSheet.ABOUT -> renderAboutModal(shapes, batch, font, layout)
@@ -176,15 +220,47 @@ class GardenHudAndModals(
                     activeSheet = ActiveSheet.COLLECTION
                     return true
                 }
+                if (GardenLayout.hudMilestonesRect.contains(wx, wy)) {
+                    onUiClick()
+                    activeSheet = ActiveSheet.MILESTONES
+                    return true
+                }
                 if (GardenLayout.hudSettingsRect.contains(wx, wy)) {
                     onUiClick()
                     activeSheet = ActiveSheet.SETTINGS
                     return true
                 }
-                val plants = PlantCatalog.plants
-                for (i in plants.indices) {
-                    if (GardenLayout.seedCardRects[i].contains(wx, wy)) {
-                        onSelectSeed(plants[i].type)
+                if (sim.upgrades.waterAllUnlocked &&
+                    sim.countWaterNeedPlots() > 0 &&
+                    GardenLayout.waterAllBtnRect.contains(wx, wy)
+                ) {
+                    onWaterAll()
+                    return true
+                }
+                if (sim.upgrades.harvestAllUnlocked &&
+                    sim.countReadyPlots() > 0 &&
+                    GardenLayout.harvestAllBtnRect.contains(wx, wy)
+                ) {
+                    onHarvestAll()
+                    return true
+                }
+                if (GardenLayout.seedPrevPageRect.contains(wx, wy)) {
+                    onUiClick()
+                    seedPage = if (seedPage == 0) 1 else 0
+                    return true
+                }
+                if (GardenLayout.seedNextPageRect.contains(wx, wy)) {
+                    onUiClick()
+                    seedPage = if (seedPage == 1) 0 else 1
+                    return true
+                }
+                val startIdx = seedPage * GardenLayout.SEEDS_PER_PAGE
+                for (slot in 0 until GardenLayout.SEEDS_PER_PAGE) {
+                    val plantIdx = startIdx + slot
+                    if (plantIdx in PlantCatalog.plants.indices &&
+                        GardenLayout.seedCardRects[slot].contains(wx, wy)
+                    ) {
+                        onSelectSeed(PlantCatalog.plants[plantIdx].type)
                         return true
                     }
                 }
@@ -201,12 +277,47 @@ class GardenHudAndModals(
                     activeSheet = ActiveSheet.NONE
                     return
                 }
-                val plants = PlantCatalog.plants
-                for (i in plants.indices) {
-                    if (shopSelectRects[i].contains(wx, wy)) {
-                        onSelectSeed(plants[i].type)
-                        activeSheet = ActiveSheet.NONE
+                if (shopTabSeedsRect.contains(wx, wy)) {
+                    onUiClick()
+                    shopTab = ShopTab.SEEDS
+                    return
+                }
+                if (shopTabUpgradesRect.contains(wx, wy)) {
+                    onUiClick()
+                    shopTab = ShopTab.UPGRADES
+                    return
+                }
+                if (shopTab == ShopTab.SEEDS) {
+                    if (shopPrevPageRect.contains(wx, wy)) {
+                        onUiClick()
+                        shopSeedPage = if (shopSeedPage == 0) 1 else 0
                         return
+                    }
+                    if (shopNextPageRect.contains(wx, wy)) {
+                        onUiClick()
+                        shopSeedPage = if (shopSeedPage == 1) 0 else 1
+                        return
+                    }
+                    val startIdx = shopSeedPage * 4
+                    for (slot in 0 until 4) {
+                        val plantIdx = startIdx + slot
+                        if (plantIdx in PlantCatalog.plants.indices &&
+                            shopSeedActionRects[slot].contains(wx, wy)
+                        ) {
+                            val chosen = PlantCatalog.plants[plantIdx].type
+                            onSelectSeed(chosen)
+                            syncSeedPageFor(chosen)
+                            activeSheet = ActiveSheet.NONE
+                            return
+                        }
+                    }
+                } else {
+                    val upgradesList = UpgradeType.entries
+                    for (i in upgradesList.indices) {
+                        if (shopUpgradeActionRects[i].contains(wx, wy)) {
+                            onPurchaseUpgrade(upgradesList[i])
+                            return
+                        }
                     }
                 }
             }
@@ -214,6 +325,20 @@ class GardenHudAndModals(
                 if (closeSheetBtnRect.contains(wx, wy)) {
                     onUiClick()
                     activeSheet = ActiveSheet.NONE
+                }
+            }
+            ActiveSheet.MILESTONES -> {
+                if (closeSheetBtnRect.contains(wx, wy)) {
+                    onUiClick()
+                    activeSheet = ActiveSheet.NONE
+                    return
+                }
+                val list = MilestoneCatalog.all
+                for (i in list.indices) {
+                    if (milestoneActionRects[i].contains(wx, wy)) {
+                        onClaimMilestone(list[i].id)
+                        return
+                    }
                 }
             }
             ActiveSheet.SETTINGS -> {
@@ -250,6 +375,8 @@ class GardenHudAndModals(
                     activeSheet = ActiveSheet.SETTINGS
                 } else if (secondaryBtn.contains(wx, wy)) {
                     onResetGarden()
+                    seedPage = 0
+                    shopSeedPage = 0
                     activeSheet = ActiveSheet.NONE
                 }
             }
@@ -278,6 +405,7 @@ class GardenHudAndModals(
     ) {
         val barY = GardenLayout.HUD_BAR_Y
         val barH = GardenLayout.HUD_BAR_H
+        val unclaimed = sim.unclaimedMilestoneCount()
 
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
@@ -289,37 +417,52 @@ class GardenHudAndModals(
         GameUiPrimitives.drawButtonFilled(shapes, GardenLayout.hudCoinRect, GameUiPalette.SURFACE_ELEVATED, 12f)
         GameUiPrimitives.drawButtonFilled(shapes, GardenLayout.hudShopRect, GameUiPalette.SURFACE_ELEVATED, 12f)
         GameUiPrimitives.drawButtonFilled(shapes, GardenLayout.hudCollectionRect, GameUiPalette.SURFACE_ELEVATED, 12f)
+        if (unclaimed > 0) {
+            val gRect = GardenLayout.hudMilestonesRect
+            GameUiPrimitives.drawRoundedRectFilled(
+                shapes, gRect.x - 1.5f, gRect.y - 1.5f, gRect.w + 3f, gRect.h + 3f, 13f, GameUiPalette.ACCENT_WARN,
+            )
+            GameUiPrimitives.drawButtonFilled(shapes, gRect, mutedGold, 12f)
+        } else {
+            GameUiPrimitives.drawButtonFilled(shapes, GardenLayout.hudMilestonesRect, GameUiPalette.SURFACE_ELEVATED, 12f)
+        }
         GameUiPrimitives.drawButtonFilled(shapes, GardenLayout.hudSettingsRect, GameUiPalette.SURFACE_ELEVATED, 12f)
         shapes.end()
 
         batch.begin()
         val coinRect = GardenLayout.hudCoinRect
         val coinTex = sprites.coin
-        val coinSize = 28f
-        batch.draw(coinTex, coinRect.x + 12f, coinRect.centerY - coinSize * 0.5f, coinSize, coinSize)
+        val coinSize = 26f
+        batch.draw(coinTex, coinRect.x + 10f, coinRect.centerY - coinSize * 0.5f, coinSize, coinSize)
         GameUiPrimitives.drawRightText(
             batch, font, layout,
             "${sim.state.coins}",
-            coinRect.x + coinRect.w - 14f,
+            coinRect.x + coinRect.w - 12f,
             coinRect.centerY,
-            0.52f,
+            0.48f,
             GameUiPalette.ACCENT_WARN,
         )
 
         GameUiPrimitives.drawCenteredText(
             batch, font, layout, "SHOP",
             GardenLayout.hudShopRect.centerX, GardenLayout.hudShopRect.centerY,
-            0.44f, GameUiPalette.ACCENT_PRIMARY,
+            0.39f, GameUiPalette.ACCENT_PRIMARY,
         )
         GameUiPrimitives.drawCenteredText(
-            batch, font, layout, "BOOK ${sim.discoveredCount()}/5",
+            batch, font, layout, "BOOK ${sim.discoveredCount()}/8",
             GardenLayout.hudCollectionRect.centerX, GardenLayout.hudCollectionRect.centerY,
-            0.42f, GameUiPalette.TEXT_PRIMARY,
+            0.35f, GameUiPalette.TEXT_PRIMARY,
+        )
+        val goalText = if (unclaimed > 0) "CLAIM ($unclaimed)" else "GOALS ${sim.claimedMilestones.size}/6"
+        GameUiPrimitives.drawCenteredText(
+            batch, font, layout, goalText,
+            GardenLayout.hudMilestonesRect.centerX, GardenLayout.hudMilestonesRect.centerY,
+            0.34f, if (unclaimed > 0) GameUiPalette.ACCENT_WARN else GameUiPalette.TEXT_PRIMARY,
         )
         GameUiPrimitives.drawCenteredText(
             batch, font, layout, "MENU",
             GardenLayout.hudSettingsRect.centerX, GardenLayout.hudSettingsRect.centerY,
-            0.44f, GameUiPalette.TEXT_SECONDARY,
+            0.39f, GameUiPalette.TEXT_SECONDARY,
         )
         batch.end()
     }
@@ -350,7 +493,7 @@ class GardenHudAndModals(
         batch.begin()
         GameUiPrimitives.drawCenteredText(
             batch, font, layout, message,
-            r.centerX, r.centerY, 0.39f, GameUiPalette.TEXT_PRIMARY,
+            r.centerX, r.centerY, 0.37f, GameUiPalette.TEXT_PRIMARY,
         )
         batch.end()
     }
@@ -360,12 +503,12 @@ class GardenHudAndModals(
             return sim.feedbackBannerText
         }
         val readyCount = sim.countReadyPlots(nowEpochMs)
-        if (readyCount == 1) return "1 plant ready! Tap to harvest coins"
-        if (readyCount > 1) return "$readyCount plants ready! Tap to harvest"
+        if (readyCount == 1) return "1 plant ready! Tap or drag to harvest"
+        if (readyCount > 1) return "$readyCount plants ready! Tap or drag to harvest"
 
         val waterCount = sim.countWaterNeedPlots(nowEpochMs)
-        if (waterCount == 1) return "Tap planted seed to water and grow"
-        if (waterCount > 1) return "$waterCount seeds need water to start growing"
+        if (waterCount == 1) return "Tap or drag over planted seed to water"
+        if (waterCount > 1) return "$waterCount seeds need water - tap or drag across"
 
         if (sim.isFreeRecoveryActive()) {
             return if (sim.state.selectedPlant == PlantCatalog.RECOVERY_PLANT) {
@@ -383,10 +526,67 @@ class GardenHudAndModals(
         val selected = sim.state.selectedPlant
         val cost = sim.effectiveCost(selected)
         return if (sim.canAfford(selected)) {
-            "Tap an empty plot to plant ${GardenSimulation.displayName(selected)} ($cost)"
+            "Tap or drag across plots to sow ${GardenSimulation.displayName(selected)} ($cost)"
         } else {
             "Need $cost coins for ${GardenSimulation.displayName(selected)} - pick a cheaper seed"
         }
+    }
+
+    private fun renderQuickActions(
+        shapes: ShapeRenderer,
+        batch: SpriteBatch,
+        font: BitmapFont,
+        layout: GlyphLayout,
+        sim: GardenSimulation,
+        nowEpochMs: Long,
+    ) {
+        val waterCount = sim.countWaterNeedPlots(nowEpochMs)
+        val readyCount = sim.countReadyPlots(nowEpochMs)
+        val showWaterAll = sim.upgrades.waterAllUnlocked && waterCount > 0
+        val showHarvestAll = sim.upgrades.harvestAllUnlocked && readyCount > 0
+        if (!showWaterAll && !showHarvestAll) return
+
+        GameUiPrimitives.enableAlphaBlend()
+        shapes.begin(ShapeRenderer.ShapeType.Filled)
+        if (showWaterAll) {
+            val r = GardenLayout.waterAllBtnRect
+            GameUiPrimitives.drawRoundedRectFilled(
+                shapes, r.x - 1.5f, r.y - 1.5f, r.w + 3f, r.h + 3f, 13f, GameUiPalette.ACCENT_SKY,
+            )
+            GameUiPrimitives.drawButtonFilled(shapes, r, waterBtnBg, 12f)
+        }
+        if (showHarvestAll) {
+            val r = GardenLayout.harvestAllBtnRect
+            GameUiPrimitives.drawRoundedRectFilled(
+                shapes, r.x - 1.5f, r.y - 1.5f, r.w + 3f, r.h + 3f, 13f, GameUiPalette.ACCENT_PRIMARY,
+            )
+            GameUiPrimitives.drawButtonFilled(shapes, r, harvestBtnBg, 12f)
+        }
+        shapes.end()
+
+        batch.begin()
+        if (showWaterAll) {
+            val r = GardenLayout.waterAllBtnRect
+            val iconTex = sprites.goldCan
+            val ih = 28f
+            val iw = ih * (iconTex.width.toFloat() / iconTex.height.toFloat())
+            batch.draw(iconTex, r.x + 14f, r.centerY - ih * 0.5f, iw, ih)
+            GameUiPrimitives.drawCenteredText(
+                batch, font, layout, "WATER ALL ($waterCount)",
+                r.centerX + 12f, r.centerY, 0.39f, GameUiPalette.TEXT_PRIMARY,
+            )
+        }
+        if (showHarvestAll) {
+            val r = GardenLayout.harvestAllBtnRect
+            val iconTex = sprites.coin
+            val ih = 26f
+            batch.draw(iconTex, r.x + 14f, r.centerY - ih * 0.5f, ih, ih)
+            GameUiPrimitives.drawCenteredText(
+                batch, font, layout, "HARVEST ALL ($readyCount)",
+                r.centerX + 12f, r.centerY, 0.38f, GameUiPalette.ACCENT_WARN,
+            )
+        }
+        batch.end()
     }
 
     private fun renderQuickSeedBar(
@@ -398,6 +598,7 @@ class GardenHudAndModals(
     ) {
         val bar = GardenLayout.seedBarBounds
         val plants = PlantCatalog.plants
+        val startIdx = seedPage * GardenLayout.SEEDS_PER_PAGE
 
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
@@ -408,9 +609,14 @@ class GardenHudAndModals(
             shapes, bar.x, bar.y, bar.w, bar.h, 16f, GameUiPalette.SURFACE_HUD,
         )
 
-        for (i in plants.indices) {
-            val cfg = plants[i]
-            val r = GardenLayout.seedCardRects[i]
+        GameUiPrimitives.drawButtonFilled(shapes, GardenLayout.seedPrevPageRect, GameUiPalette.SURFACE_ELEVATED, 12f)
+        GameUiPrimitives.drawButtonFilled(shapes, GardenLayout.seedNextPageRect, GameUiPalette.SURFACE_ELEVATED, 12f)
+
+        for (slot in 0 until GardenLayout.SEEDS_PER_PAGE) {
+            val plantIdx = startIdx + slot
+            if (plantIdx !in plants.indices) continue
+            val cfg = plants[plantIdx]
+            val r = GardenLayout.seedCardRects[slot]
             val selected = sim.state.selectedPlant == cfg.type
             val affordable = sim.canAfford(cfg.type)
 
@@ -432,27 +638,40 @@ class GardenHudAndModals(
         batch.begin()
         GameUiPrimitives.drawCenteredText(
             batch, font, layout,
-            "SEEDS  (SELECTED: ${GardenSimulation.displayName(sim.state.selectedPlant).uppercase()})",
+            "SEEDS (${seedPage + 1}/2)  -  ${GardenSimulation.displayName(sim.state.selectedPlant).uppercase()}",
             GardenLayout.WORLD_W * 0.5f,
             bar.y + bar.h - 14f,
-            0.35f,
+            0.34f,
             GameUiPalette.TEXT_SECONDARY,
         )
 
-        for (i in plants.indices) {
-            val cfg = plants[i]
-            val r = GardenLayout.seedCardRects[i]
+        GameUiPrimitives.drawCenteredText(
+            batch, font, layout, "<",
+            GardenLayout.seedPrevPageRect.centerX, GardenLayout.seedPrevPageRect.centerY,
+            0.54f, GameUiPalette.TEXT_PRIMARY,
+        )
+        GameUiPrimitives.drawCenteredText(
+            batch, font, layout, ">",
+            GardenLayout.seedNextPageRect.centerX, GardenLayout.seedNextPageRect.centerY,
+            0.54f, GameUiPalette.TEXT_PRIMARY,
+        )
+
+        for (slot in 0 until GardenLayout.SEEDS_PER_PAGE) {
+            val plantIdx = startIdx + slot
+            if (plantIdx !in plants.indices) continue
+            val cfg = plants[plantIdx]
+            val r = GardenLayout.seedCardRects[slot]
             val affordable = sim.canAfford(cfg.type)
             val cost = sim.effectiveCost(cfg.type)
 
             val iconTex = sprites.readyIcon(cfg.type)
-            val iconH = 50f
+            val iconH = 48f
             val iconW = iconH * (iconTex.width.toFloat() / iconTex.height.toFloat())
             batch.setColor(if (affordable) Color.WHITE else scratchColor.set(0.65f, 0.65f, 0.70f, 0.7f))
             batch.draw(
                 iconTex,
                 r.centerX - iconW * 0.5f,
-                r.y + 52f,
+                r.y + 50f,
                 iconW,
                 iconH,
             )
@@ -462,8 +681,8 @@ class GardenHudAndModals(
                 batch, font, layout,
                 GardenSimulation.shortName(cfg.type),
                 r.centerX,
-                r.y + 38f,
-                0.35f,
+                r.y + 36f,
+                0.34f,
                 if (affordable) GameUiPalette.TEXT_PRIMARY else GameUiPalette.TEXT_SECONDARY,
             )
 
@@ -477,8 +696,8 @@ class GardenHudAndModals(
                 batch, font, layout,
                 costText,
                 r.centerX,
-                r.y + 17f,
-                0.38f,
+                r.y + 16f,
+                0.37f,
                 costColor,
             )
         }
@@ -530,15 +749,15 @@ class GardenHudAndModals(
 
         GameUiPrimitives.drawLeftText(
             batch, font, layout, "COINS: ${sim.state.coins}",
-            cardX + 46f, cardY + 224f, 0.46f, GameUiPalette.ACCENT_WARN,
+            cardX + 44f, cardY + 224f, 0.43f, GameUiPalette.ACCENT_WARN,
         )
         GameUiPrimitives.drawRightText(
-            batch, font, layout, "PLANTS: ${sim.discoveredCount()}/5",
-            cardX + cardW - 46f, cardY + 224f, 0.46f, GameUiPalette.ACCENT_PRIMARY,
+            batch, font, layout, "PLANTS: ${sim.discoveredCount()}/8  |  GOALS: ${sim.claimedMilestones.size}/6",
+            cardX + cardW - 44f, cardY + 224f, 0.37f, GameUiPalette.ACCENT_PRIMARY,
         )
         GameUiPrimitives.drawCenteredText(
-            batch, font, layout, "Sow, water, and harvest at your own pace",
-            modalCard.centerX, cardY + 194f, 0.37f, GameUiPalette.TEXT_SECONDARY,
+            batch, font, layout, "Sow, water, upgrade & discover Golden crops",
+            modalCard.centerX, cardY + 194f, 0.35f, GameUiPalette.TEXT_SECONDARY,
         )
 
         GameUiPrimitives.drawCenteredText(
@@ -609,16 +828,17 @@ class GardenHudAndModals(
         layout: GlyphLayout,
         sim: GardenSimulation,
     ) {
-        val cardW = 472f
-        val cardH = 606f
+        val cardW = 480f
+        val cardH = 640f
         val cardX = (GardenLayout.WORLD_W - cardW) * 0.5f
         val cardY = (GardenLayout.WORLD_H - cardH) * 0.5f
         modalCard.set(cardX, cardY, cardW, cardH)
         closeSheetBtnRect.set(cardX + 24f, cardY + 20f, cardW - 48f, 52f)
 
-        val rowH = 74f
-        val rowGap = 10f
-        val firstRowTop = cardY + cardH - 96f
+        val tabW = (cardW - 60f) * 0.5f
+        val tabY = cardY + cardH - 104f
+        shopTabSeedsRect.set(cardX + 24f, tabY, tabW, 48f)
+        shopTabUpgradesRect.set(cardX + 36f + tabW, tabY, tabW, 48f)
 
         GameUiPrimitives.drawModalBackdropAndCard(
             shapes, leftX, bottomY, fullW, fullH, modalCard, GameUiPalette.ACCENT_PRIMARY,
@@ -626,91 +846,221 @@ class GardenHudAndModals(
 
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
-        val plants = PlantCatalog.plants
-        for (i in plants.indices) {
-            val rowY = firstRowTop - (i + 1) * rowH - i * rowGap
+        GameUiPrimitives.drawButtonFilled(
+            shapes, shopTabSeedsRect,
+            if (shopTab == ShopTab.SEEDS) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.SURFACE_ELEVATED, 12f,
+        )
+        GameUiPrimitives.drawButtonFilled(
+            shapes, shopTabUpgradesRect,
+            if (shopTab == ShopTab.UPGRADES) GameUiPalette.ACCENT_WARN else GameUiPalette.SURFACE_ELEVATED, 12f,
+        )
+
+        if (shopTab == ShopTab.SEEDS) {
             val rowX = cardX + 20f
             val rowW = cardW - 40f
-            val cfg = plants[i]
-            val selected = sim.state.selectedPlant == cfg.type
-            val affordable = sim.canAfford(cfg.type)
+            val rowH = 82f
+            val rowGap = 10f
+            val firstRowTop = cardY + cardH - 118f
+            val startIdx = shopSeedPage * 4
+            for (slot in 0 until 4) {
+                val cfg = PlantCatalog.plants[startIdx + slot]
+                val rowY = firstRowTop - (slot + 1) * rowH - slot * rowGap
+                val selected = sim.state.selectedPlant == cfg.type
+                val affordable = sim.canAfford(cfg.type)
 
-            GameUiPrimitives.drawRoundedRectFilled(
-                shapes, rowX, rowY, rowW, rowH, 12f,
-                if (selected) mutedGreen else GameUiPalette.SURFACE_ELEVATED,
-            )
-
-            val btnW = 116f
-            val btnH = 48f
-            val btnRect = shopSelectRects[i].set(rowX + rowW - btnW - 12f, rowY + (rowH - btnH) * 0.5f, btnW, btnH)
-            val btnBg = when {
-                selected -> GameUiPalette.ACCENT_PRIMARY
-                affordable -> GameUiPalette.ACCENT_SKY
-                else -> GameUiPalette.BORDER_SUBTLE
+                GameUiPrimitives.drawRoundedRectFilled(
+                    shapes, rowX, rowY, rowW, rowH, 12f,
+                    if (selected) mutedGreen else GameUiPalette.SURFACE_ELEVATED,
+                )
+                val btnW = 114f
+                val btnH = 48f
+                val btnRect = shopSeedActionRects[slot].set(
+                    rowX + rowW - btnW - 12f,
+                    rowY + (rowH - btnH) * 0.5f,
+                    btnW,
+                    btnH,
+                )
+                val btnBg = when {
+                    selected -> GameUiPalette.ACCENT_PRIMARY
+                    affordable -> GameUiPalette.ACCENT_SKY
+                    else -> GameUiPalette.BORDER_SUBTLE
+                }
+                GameUiPrimitives.drawButtonFilled(shapes, btnRect, btnBg, 10f)
             }
-            GameUiPrimitives.drawButtonFilled(shapes, btnRect, btnBg, 10f)
+            shopPrevPageRect.set(cardX + 24f, cardY + 92f, 132f, 48f)
+            shopNextPageRect.set(cardX + cardW - 24f - 132f, cardY + 92f, 132f, 48f)
+            GameUiPrimitives.drawButtonFilled(shapes, shopPrevPageRect, GameUiPalette.SURFACE_ELEVATED, 10f)
+            GameUiPrimitives.drawButtonFilled(shapes, shopNextPageRect, GameUiPalette.SURFACE_ELEVATED, 10f)
+        } else {
+            val rowX = cardX + 20f
+            val rowW = cardW - 40f
+            val rowH = 98f
+            val rowGap = 12f
+            val firstRowTop = cardY + cardH - 118f
+            val list = UpgradeType.entries
+            for (i in list.indices) {
+                val type = list[i]
+                val rowY = firstRowTop - (i + 1) * rowH - i * rowGap
+                val maxed = sim.upgrades.isMaxed(type)
+                val nextCost = sim.upgrades.nextCost(type)
+                val affordable = nextCost != null && sim.state.coins >= nextCost
+
+                GameUiPrimitives.drawRoundedRectFilled(
+                    shapes, rowX, rowY, rowW, rowH, 12f,
+                    if (maxed) mutedGreen else GameUiPalette.SURFACE_ELEVATED,
+                )
+                val btnW = 116f
+                val btnH = 48f
+                val btnRect = shopUpgradeActionRects[i].set(
+                    rowX + rowW - btnW - 12f,
+                    rowY + (rowH - btnH) * 0.5f,
+                    btnW,
+                    btnH,
+                )
+                val btnBg = when {
+                    maxed -> GameUiPalette.ACCENT_SUCCESS
+                    affordable -> GameUiPalette.ACCENT_WARN
+                    else -> GameUiPalette.BORDER_SUBTLE
+                }
+                GameUiPrimitives.drawButtonFilled(shapes, btnRect, btnBg, 10f)
+            }
         }
+
         GameUiPrimitives.drawButtonFilled(shapes, closeSheetBtnRect, GameUiPalette.SURFACE_ELEVATED)
         shapes.end()
 
         batch.begin()
         GameUiPrimitives.drawLeftText(
-            batch, font, layout, "SEED SHOP",
-            cardX + 24f, cardY + cardH - 36f, 0.68f, GameUiPalette.ACCENT_PRIMARY,
+            batch, font, layout, "GARDEN SHOP",
+            cardX + 24f, cardY + cardH - 34f, 0.64f, GameUiPalette.ACCENT_PRIMARY,
         )
         GameUiPrimitives.drawRightText(
             batch, font, layout, "${sim.state.coins} COINS",
-            cardX + cardW - 24f, cardY + cardH - 36f, 0.48f, GameUiPalette.ACCENT_WARN,
-        )
-        GameUiPrimitives.drawLeftText(
-            batch, font, layout, "Pick an active seed to plant with one tap",
-            cardX + 24f, cardY + cardH - 68f, 0.37f, GameUiPalette.TEXT_SECONDARY,
+            cardX + cardW - 24f, cardY + cardH - 34f, 0.46f, GameUiPalette.ACCENT_WARN,
         )
 
-        for (i in plants.indices) {
-            val cfg = plants[i]
-            val rowY = firstRowTop - (i + 1) * rowH - i * rowGap
+        GameUiPrimitives.drawCenteredText(
+            batch, font, layout, "SEEDS (8)",
+            shopTabSeedsRect.centerX, shopTabSeedsRect.centerY, 0.42f,
+            if (shopTab == ShopTab.SEEDS) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_PRIMARY,
+        )
+        GameUiPrimitives.drawCenteredText(
+            batch, font, layout, "UPGRADES (4)",
+            shopTabUpgradesRect.centerX, shopTabUpgradesRect.centerY, 0.42f,
+            if (shopTab == ShopTab.UPGRADES) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_PRIMARY,
+        )
+
+        if (shopTab == ShopTab.SEEDS) {
             val rowX = cardX + 20f
-            val selected = sim.state.selectedPlant == cfg.type
-            val affordable = sim.canAfford(cfg.type)
-            val cost = sim.effectiveCost(cfg.type)
+            val rowH = 82f
+            val rowGap = 10f
+            val firstRowTop = cardY + cardH - 118f
+            val startIdx = shopSeedPage * 4
+            for (slot in 0 until 4) {
+                val cfg = PlantCatalog.plants[startIdx + slot]
+                val rowY = firstRowTop - (slot + 1) * rowH - slot * rowGap
+                val selected = sim.state.selectedPlant == cfg.type
+                val affordable = sim.canAfford(cfg.type)
+                val cost = sim.effectiveCost(cfg.type)
+                val reward = sim.effectiveReward(cfg.type)
+                val durStr = GardenSimulation.formatDurationShort(sim.effectiveDurationMs(cfg.type))
 
-            val iconTex = sprites.readyIcon(cfg.type)
-            val iconH = 48f
-            val iconW = iconH * (iconTex.width.toFloat() / iconTex.height.toFloat())
-            batch.draw(iconTex, rowX + 12f, rowY + (rowH - iconH) * 0.5f, iconW, iconH)
+                val iconTex = sprites.readyIcon(cfg.type)
+                val iconH = 50f
+                val iconW = iconH * (iconTex.width.toFloat() / iconTex.height.toFloat())
+                batch.draw(iconTex, rowX + 12f, rowY + (rowH - iconH) * 0.5f, iconW, iconH)
 
-            GameUiPrimitives.drawLeftText(
-                batch, font, layout,
-                GardenSimulation.displayName(cfg.type),
-                rowX + 74f,
-                rowY + rowH - 24f,
-                0.46f,
-                GameUiPalette.TEXT_PRIMARY,
-            )
+                GameUiPrimitives.drawLeftText(
+                    batch, font, layout,
+                    GardenSimulation.displayName(cfg.type),
+                    rowX + 74f,
+                    rowY + rowH - 25f,
+                    0.46f,
+                    GameUiPalette.TEXT_PRIMARY,
+                )
 
-            val costStr = if (cost == 0) "FREE" else "$cost coins"
-            val durStr = GardenSimulation.formatDurationShort(cfg.growthDurationMs)
-            GameUiPrimitives.drawLeftText(
-                batch, font, layout,
-                "$costStr  |  $durStr  |  +${cfg.harvestReward}",
-                rowX + 74f,
-                rowY + 22f,
-                0.35f,
-                if (cost == 0) GameUiPalette.ACCENT_SUCCESS else GameUiPalette.TEXT_SECONDARY,
-            )
+                val costStr = if (cost == 0) "FREE" else "$cost coins"
+                GameUiPrimitives.drawLeftText(
+                    batch, font, layout,
+                    "$costStr  |  $durStr  |  +$reward",
+                    rowX + 74f,
+                    rowY + 24f,
+                    0.35f,
+                    if (cost == 0) GameUiPalette.ACCENT_SUCCESS else GameUiPalette.TEXT_SECONDARY,
+                )
 
-            val btnRect = shopSelectRects[i]
-            val btnLabel = when {
-                selected -> "ACTIVE"
-                affordable -> "SELECT"
-                else -> "NEED $cost"
+                val btnRect = shopSeedActionRects[slot]
+                val btnLabel = when {
+                    selected -> "ACTIVE"
+                    affordable -> "SELECT"
+                    else -> "NEED $cost"
+                }
+                val btnTextColor = if (selected || affordable) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_SECONDARY
+                GameUiPrimitives.drawCenteredText(
+                    batch, font, layout, btnLabel,
+                    btnRect.centerX, btnRect.centerY, 0.37f, btnTextColor,
+                )
             }
-            val btnTextColor = if (selected || affordable) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_SECONDARY
+
             GameUiPrimitives.drawCenteredText(
-                batch, font, layout, btnLabel,
-                btnRect.centerX, btnRect.centerY, 0.38f, btnTextColor,
+                batch, font, layout, "< PREV",
+                shopPrevPageRect.centerX, shopPrevPageRect.centerY, 0.40f, GameUiPalette.TEXT_PRIMARY,
             )
+            GameUiPrimitives.drawCenteredText(
+                batch, font, layout, "PAGE ${shopSeedPage + 1} / 2",
+                modalCard.centerX, shopPrevPageRect.centerY, 0.38f, GameUiPalette.TEXT_SECONDARY,
+            )
+            GameUiPrimitives.drawCenteredText(
+                batch, font, layout, "NEXT >",
+                shopNextPageRect.centerX, shopNextPageRect.centerY, 0.40f, GameUiPalette.TEXT_PRIMARY,
+            )
+        } else {
+            val rowX = cardX + 20f
+            val rowH = 98f
+            val rowGap = 12f
+            val firstRowTop = cardY + cardH - 118f
+            val list = UpgradeType.entries
+            for (i in list.indices) {
+                val type = list[i]
+                val rowY = firstRowTop - (i + 1) * rowH - i * rowGap
+                val maxed = sim.upgrades.isMaxed(type)
+                val lvl = sim.upgrades.levelOf(type)
+                val maxLvl = sim.upgrades.maxLevelOf(type)
+                val nextCost = sim.upgrades.nextCost(type)
+                val affordable = nextCost != null && sim.state.coins >= nextCost
+
+                val iconTex = upgradeIcon(type)
+                val iconH = 50f
+                val iconW = iconH * (iconTex.width.toFloat() / iconTex.height.toFloat())
+                batch.draw(iconTex, rowX + 12f, rowY + (rowH - iconH) * 0.5f, iconW, iconH)
+
+                val lvlText = if (maxLvl == 1) {
+                    if (maxed) "OWNED" else ""
+                } else {
+                    "Lv $lvl/$maxLvl"
+                }
+                val headerLine = if (lvlText.isNotEmpty()) {
+                    "${GardenSimulation.upgradeName(type)}  ($lvlText)"
+                } else {
+                    GardenSimulation.upgradeName(type)
+                }
+                GameUiPrimitives.drawLeftText(
+                    batch, font, layout, headerLine,
+                    rowX + 74f, rowY + rowH - 28f, 0.39f, GameUiPalette.TEXT_PRIMARY,
+                )
+                GameUiPrimitives.drawLeftText(
+                    batch, font, layout, upgradeSubtitle(type),
+                    rowX + 74f, rowY + 34f, 0.32f, GameUiPalette.TEXT_SECONDARY,
+                )
+
+                val btnRect = shopUpgradeActionRects[i]
+                val btnLabel = if (maxed) "MAXED" else "BUY $nextCost"
+                val btnTextColor = if (maxed || affordable) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_SECONDARY
+                GameUiPrimitives.drawCenteredText(
+                    batch, font, layout, btnLabel,
+                    btnRect.centerX, btnRect.centerY, 0.36f, btnTextColor,
+                )
+            }
         }
 
         GameUiPrimitives.drawCenteredText(
@@ -727,16 +1077,19 @@ class GardenHudAndModals(
         layout: GlyphLayout,
         sim: GardenSimulation,
     ) {
-        val cardW = 472f
-        val cardH = 606f
+        val cardW = 486f
+        val cardH = 626f
         val cardX = (GardenLayout.WORLD_W - cardW) * 0.5f
         val cardY = (GardenLayout.WORLD_H - cardH) * 0.5f
         modalCard.set(cardX, cardY, cardW, cardH)
         closeSheetBtnRect.set(cardX + 24f, cardY + 20f, cardW - 48f, 52f)
 
-        val rowH = 74f
+        val colW = 216f
+        val colGap = 14f
+        val cellH = 104f
         val rowGap = 10f
-        val firstRowTop = cardY + cardH - 96f
+        val gridLeft = cardX + (cardW - (colW * 2f + colGap)) * 0.5f
+        val gridTop = cardY + cardH - 92f
 
         GameUiPrimitives.drawModalBackdropAndCard(
             shapes, leftX, bottomY, fullW, fullH, modalCard, GameUiPalette.ACCENT_WARN,
@@ -746,12 +1099,15 @@ class GardenHudAndModals(
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         val plants = PlantCatalog.plants
         for (i in plants.indices) {
-            val rowY = firstRowTop - (i + 1) * rowH - i * rowGap
+            val row = i / 2
+            val col = i % 2
+            val cx = gridLeft + col * (colW + colGap)
+            val cy = gridTop - (row + 1) * cellH - row * rowGap
             val stat = sim.stats[plants[i].type]
             val discovered = stat?.discovered == true
             GameUiPrimitives.drawRoundedRectFilled(
-                shapes, cardX + 20f, rowY, cardW - 40f, rowH, 12f,
-                if (discovered) GameUiPalette.SURFACE_ELEVATED else scratchColor.set(0.08f, 0.11f, 0.19f, 0.9f),
+                shapes, cx, cy, colW, cellH, 12f,
+                if (discovered) GameUiPalette.SURFACE_ELEVATED else scratchColor.set(0.08f, 0.11f, 0.19f, 0.92f),
             )
         }
         GameUiPrimitives.drawButtonFilled(shapes, closeSheetBtnRect, GameUiPalette.SURFACE_ELEVATED)
@@ -760,62 +1116,171 @@ class GardenHudAndModals(
         batch.begin()
         GameUiPrimitives.drawLeftText(
             batch, font, layout, "PLANT COLLECTION",
-            cardX + 24f, cardY + cardH - 36f, 0.62f, GameUiPalette.ACCENT_WARN,
+            cardX + 24f, cardY + cardH - 34f, 0.60f, GameUiPalette.ACCENT_WARN,
         )
         GameUiPrimitives.drawRightText(
-            batch, font, layout, "${sim.discoveredCount()} / 5",
-            cardX + cardW - 24f, cardY + cardH - 36f, 0.54f, GameUiPalette.ACCENT_PRIMARY,
+            batch, font, layout, "${sim.discoveredCount()} / 8",
+            cardX + cardW - 24f, cardY + cardH - 34f, 0.52f, GameUiPalette.ACCENT_PRIMARY,
         )
         GameUiPrimitives.drawLeftText(
-            batch, font, layout, "Total harvests across all plots: ${sim.totalHarvests()}",
-            cardX + 24f, cardY + cardH - 68f, 0.37f, GameUiPalette.TEXT_SECONDARY,
+            batch, font, layout,
+            "Total harvests: ${sim.totalHarvests()}   |   Golden: ${sim.totalGoldenHarvests()}",
+            cardX + 24f, cardY + cardH - 66f, 0.36f, GameUiPalette.TEXT_SECONDARY,
         )
 
         for (i in plants.indices) {
             val cfg = plants[i]
+            val row = i / 2
+            val col = i % 2
+            val cx = gridLeft + col * (colW + colGap)
+            val cy = gridTop - (row + 1) * cellH - row * rowGap
             val stat = sim.stats[cfg.type]
             val discovered = stat?.discovered == true
             val harvests = stat?.harvestCount ?: 0
-            val rowY = firstRowTop - (i + 1) * rowH - i * rowGap
-            val rowX = cardX + 20f
+            val golden = stat?.goldenHarvestCount ?: 0
 
             val iconTex = sprites.readyIcon(cfg.type)
-            val iconH = 48f
+            val iconH = 52f
             val iconW = iconH * (iconTex.width.toFloat() / iconTex.height.toFloat())
             batch.setColor(if (discovered) Color.WHITE else dimWhite)
-            batch.draw(iconTex, rowX + 14f, rowY + (rowH - iconH) * 0.5f, iconW, iconH)
+            batch.draw(iconTex, cx + 10f, cy + (cellH - iconH) * 0.5f, iconW, iconH)
             batch.setColor(Color.WHITE)
 
             GameUiPrimitives.drawLeftText(
                 batch, font, layout,
                 GardenSimulation.displayName(cfg.type),
-                rowX + 76f,
-                rowY + rowH - 24f,
-                0.46f,
+                cx + 72f,
+                cy + cellH - 24f,
+                0.39f,
                 if (discovered) GameUiPalette.TEXT_PRIMARY else GameUiPalette.TEXT_SECONDARY,
             )
-            val subText = if (discovered) {
-                val noun = if (harvests == 1) "time" else "times"
-                "Harvested $harvests $noun"
-            } else {
-                "Grow & harvest to unlock"
-            }
+            val countLine = if (discovered) "Harvested $harvests" else "Locked"
             GameUiPrimitives.drawLeftText(
                 batch, font, layout,
-                subText,
-                rowX + 76f,
-                rowY + 22f,
-                0.36f,
-                GameUiPalette.TEXT_SECONDARY,
+                countLine,
+                cx + 72f,
+                cy + 48f,
+                0.33f,
+                if (discovered) GameUiPalette.ACCENT_SUCCESS else GameUiPalette.TEXT_SECONDARY,
+            )
+            if (golden > 0) {
+                GameUiPrimitives.drawLeftText(
+                    batch, font, layout,
+                    "GOLD x$golden",
+                    cx + 72f,
+                    cy + 22f,
+                    0.32f,
+                    GameUiPalette.ACCENT_WARN,
+                )
+            }
+        }
+
+        GameUiPrimitives.drawCenteredText(
+            batch, font, layout, "CLOSE",
+            closeSheetBtnRect.centerX, closeSheetBtnRect.centerY, 0.48f, GameUiPalette.TEXT_PRIMARY,
+        )
+        batch.end()
+    }
+
+    private fun renderMilestonesModal(
+        shapes: ShapeRenderer,
+        batch: SpriteBatch,
+        font: BitmapFont,
+        layout: GlyphLayout,
+        sim: GardenSimulation,
+    ) {
+        val cardW = 480f
+        val cardH = 640f
+        val cardX = (GardenLayout.WORLD_W - cardW) * 0.5f
+        val cardY = (GardenLayout.WORLD_H - cardH) * 0.5f
+        modalCard.set(cardX, cardY, cardW, cardH)
+        closeSheetBtnRect.set(cardX + 24f, cardY + 20f, cardW - 48f, 52f)
+
+        val rowX = cardX + 20f
+        val rowW = cardW - 40f
+        val rowH = 68f
+        val rowGap = 10f
+        val firstRowTop = cardY + cardH - 92f
+
+        GameUiPrimitives.drawModalBackdropAndCard(
+            shapes, leftX, bottomY, fullW, fullH, modalCard, GameUiPalette.ACCENT_WARN,
+        )
+
+        GameUiPrimitives.enableAlphaBlend()
+        shapes.begin(ShapeRenderer.ShapeType.Filled)
+        val list = MilestoneCatalog.all
+        for (i in list.indices) {
+            val def = list[i]
+            val rowY = firstRowTop - (i + 1) * rowH - i * rowGap
+            val unlocked = sim.isMilestoneUnlocked(def.id)
+            val claimed = sim.isMilestoneClaimed(def.id)
+
+            GameUiPrimitives.drawRoundedRectFilled(
+                shapes, rowX, rowY, rowW, rowH, 12f,
+                when {
+                    claimed -> mutedGreen
+                    unlocked -> mutedGold
+                    else -> GameUiPalette.SURFACE_ELEVATED
+                },
+            )
+            val btnW = 120f
+            val btnH = 48f
+            val btnRect = milestoneActionRects[i].set(
+                rowX + rowW - btnW - 10f,
+                rowY + (rowH - btnH) * 0.5f,
+                btnW,
+                btnH,
+            )
+            val btnBg = when {
+                claimed -> GameUiPalette.ACCENT_SUCCESS
+                unlocked -> GameUiPalette.ACCENT_WARN
+                else -> GameUiPalette.BORDER_SUBTLE
+            }
+            GameUiPrimitives.drawButtonFilled(shapes, btnRect, btnBg, 10f)
+        }
+        GameUiPrimitives.drawButtonFilled(shapes, closeSheetBtnRect, GameUiPalette.SURFACE_ELEVATED)
+        shapes.end()
+
+        batch.begin()
+        GameUiPrimitives.drawLeftText(
+            batch, font, layout, "GARDEN GOALS",
+            cardX + 24f, cardY + cardH - 34f, 0.62f, GameUiPalette.ACCENT_WARN,
+        )
+        GameUiPrimitives.drawRightText(
+            batch, font, layout, "${sim.claimedMilestones.size} / ${list.size}",
+            cardX + cardW - 24f, cardY + cardH - 34f, 0.50f, GameUiPalette.ACCENT_PRIMARY,
+        )
+        GameUiPrimitives.drawLeftText(
+            batch, font, layout, "Complete goals to earn bonus coins",
+            cardX + 24f, cardY + cardH - 64f, 0.36f, GameUiPalette.TEXT_SECONDARY,
+        )
+
+        for (i in list.indices) {
+            val def = list[i]
+            val rowY = firstRowTop - (i + 1) * rowH - i * rowGap
+            val unlocked = sim.isMilestoneUnlocked(def.id)
+            val claimed = sim.isMilestoneClaimed(def.id)
+            val progress = sim.milestoneProgress(def.id)
+
+            GameUiPrimitives.drawLeftText(
+                batch, font, layout, def.title,
+                rowX + 14f, rowY + rowH - 22f, 0.42f, GameUiPalette.TEXT_PRIMARY,
+            )
+            GameUiPrimitives.drawLeftText(
+                batch, font, layout, def.description,
+                rowX + 14f, rowY + 20f, 0.33f, GameUiPalette.TEXT_SECONDARY,
             )
 
-            GameUiPrimitives.drawRightText(
-                batch, font, layout,
-                if (discovered) "FOUND" else "LOCKED",
-                rowX + cardW - 56f,
-                rowY + rowH * 0.5f,
-                0.40f,
-                if (discovered) GameUiPalette.ACCENT_SUCCESS else GameUiPalette.TEXT_SECONDARY,
+            val btnRect = milestoneActionRects[i]
+            val btnLabel = when {
+                claimed -> "DONE"
+                unlocked -> "CLAIM +${def.rewardCoins}"
+                else -> "$progress / ${def.target}"
+            }
+            val btnTextColor = if (claimed || unlocked) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_SECONDARY
+            GameUiPrimitives.drawCenteredText(
+                batch, font, layout, btnLabel,
+                btnRect.centerX, btnRect.centerY, 0.34f, btnTextColor,
             )
         }
 
@@ -941,11 +1406,11 @@ class GardenHudAndModals(
             modalCard.centerX, cardY + cardH - 46f, 0.62f, GameUiPalette.ACCENT_DANGER,
         )
         GameUiPrimitives.drawCenteredText(
-            batch, font, layout, "Clears all 9 plots, resets coins to 50,",
+            batch, font, layout, "Clears plots, coins, upgrades,",
             modalCard.centerX, cardY + 148f, 0.37f, GameUiPalette.TEXT_PRIMARY,
         )
         GameUiPrimitives.drawCenteredText(
-            batch, font, layout, "and clears your plant collection.",
+            batch, font, layout, "goals, and your plant collection.",
             modalCard.centerX, cardY + 120f, 0.37f, GameUiPalette.TEXT_SECONDARY,
         )
         GameUiPrimitives.drawCenteredText(
@@ -1024,6 +1489,20 @@ class GardenHudAndModals(
             closeSheetBtnRect.centerX, closeSheetBtnRect.centerY, 0.48f, GameUiPalette.BG_CANVAS,
         )
         batch.end()
+    }
+
+    private fun upgradeIcon(type: UpgradeType): Texture = when (type) {
+        UpgradeType.WATER_ALL_CAN -> sprites.goldCan
+        UpgradeType.HARVEST_BASKET -> sprites.coin
+        UpgradeType.RICH_COMPOST -> sprites.compost
+        UpgradeType.GOLDEN_CLOVER -> sprites.readyIcon(PlantType.SUNFLOWER)
+    }
+
+    private fun upgradeSubtitle(type: UpgradeType): String = when (type) {
+        UpgradeType.WATER_ALL_CAN -> "Unlocks WATER ALL button"
+        UpgradeType.HARVEST_BASKET -> "HARVEST ALL + 10% coins"
+        UpgradeType.RICH_COMPOST -> "15% faster growth per level"
+        UpgradeType.GOLDEN_CLOVER -> "+10% 2x Golden crop chance"
     }
 
     private fun drawToggleRow(

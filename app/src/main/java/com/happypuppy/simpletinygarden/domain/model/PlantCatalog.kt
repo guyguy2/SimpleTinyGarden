@@ -20,10 +20,22 @@ object PlantCatalog {
             harvestReward = 10,
         ),
         PlantConfig(
+            type = PlantType.RADISH,
+            seedCost = 8,
+            growthDurationMs = 45_000L,
+            harvestReward = 16,
+        ),
+        PlantConfig(
             type = PlantType.STRAWBERRY,
             seedCost = 10,
             growthDurationMs = 60_000L,
             harvestReward = 20,
+        ),
+        PlantConfig(
+            type = PlantType.BLUEBERRY,
+            seedCost = 12,
+            growthDurationMs = 90_000L,
+            harvestReward = 26,
         ),
         PlantConfig(
             type = PlantType.SUNFLOWER,
@@ -42,6 +54,12 @@ object PlantCatalog {
             seedCost = 30,
             growthDurationMs = 300_000L,
             harvestReward = 70,
+        ),
+        PlantConfig(
+            type = PlantType.WATERMELON,
+            seedCost = 50,
+            growthDurationMs = 420_000L,
+            harvestReward = 125,
         ),
     )
 

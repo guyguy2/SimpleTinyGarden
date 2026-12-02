@@ -362,6 +362,15 @@ class GardenRulesTest {
         )
     }
 
+    @Test
+    fun harvestReward_appliesBasketBonusAndGoldenDoubler() {
+        assertEquals(10, GardenRules.computeHarvestReward(PlantType.CARROT, 1.0f, false))
+        assertEquals(11, GardenRules.computeHarvestReward(PlantType.CARROT, 1.10f, false))
+        assertEquals(20, GardenRules.computeHarvestReward(PlantType.CARROT, 1.0f, true))
+        assertEquals(22, GardenRules.computeHarvestReward(PlantType.CARROT, 1.10f, true))
+        assertEquals(276, GardenRules.computeHarvestReward(PlantType.WATERMELON, 1.10f, true))
+    }
+
     private fun plotsWithSingleOverride(overridePlot: GardenPlot): List<GardenPlot> =
         GardenState.emptyPlots().map { plot ->
             if (plot.plotIndex == overridePlot.plotIndex) overridePlot else plot

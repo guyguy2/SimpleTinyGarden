@@ -28,10 +28,12 @@ class GrowthCalculator(
     fun calculate(
         plot: GardenPlot,
         nowEpochMs: Long = timeProvider.nowEpochMs(),
+        durationMultiplier: Float = 1.0f,
     ): PlotGrowthState = calculate(
         plantType = plot.plantType,
         wateredAtEpochMs = plot.wateredAtEpochMs,
         nowEpochMs = nowEpochMs,
+        durationMultiplier = durationMultiplier,
     )
 
     /** Computes growth state for a [plantType] watered at [wateredAtEpochMs] as of [nowEpochMs]. */
@@ -39,6 +41,7 @@ class GrowthCalculator(
         plantType: PlantType?,
         wateredAtEpochMs: Long?,
         nowEpochMs: Long = timeProvider.nowEpochMs(),
+        durationMultiplier: Float = 1.0f,
     ): PlotGrowthState {
         if (plantType == null) {
             return PlotGrowthState(
@@ -49,7 +52,10 @@ class GrowthCalculator(
             )
         }
 
-        val growthDurationMs = PlantCatalog.configFor(plantType).growthDurationMs
+        val growthDurationMs = effectiveDurationMs(
+            baseDurationMs = PlantCatalog.configFor(plantType).growthDurationMs,
+            durationMultiplier = durationMultiplier,
+        )
         if (wateredAtEpochMs == null) {
             return PlotGrowthState(
                 stage = PlotStage.PLANTED_SEED,
@@ -87,12 +93,26 @@ class GrowthCalculator(
     fun isReadyToHarvest(
         plot: GardenPlot,
         nowEpochMs: Long = timeProvider.nowEpochMs(),
-    ): Boolean = calculate(plot = plot, nowEpochMs = nowEpochMs).stage == PlotStage.READY_TO_HARVEST
+        durationMultiplier: Float = 1.0f,
+    ): Boolean = calculate(
+        plot = plot,
+        nowEpochMs = nowEpochMs,
+        durationMultiplier = durationMultiplier,
+    ).stage == PlotStage.READY_TO_HARVEST
 
     companion object {
         const val GROWING_THRESHOLD: Float = 0.33f
         const val MATURE_THRESHOLD: Float = 0.70f
         const val READY_THRESHOLD: Float = 1.00f
+
+        fun effectiveDurationMs(baseDurationMs: Long, durationMultiplier: Float): Long =
+            if (durationMultiplier >= 0.9999f) {
+                baseDurationMs
+            } else {
+                (baseDurationMs * durationMultiplier.coerceIn(0.25f, 1.0f))
+                    .toLong()
+                    .coerceAtLeast(1_000L)
+            }
 
         /** Maps a watered growth [progress] ratio in `0f..1f` to its [PlotStage]. */
         fun stageForProgress(progress: Float): PlotStage = when {

@@ -207,4 +207,23 @@ class GrowthCalculatorTest {
         assertEquals(PlotStage.READY_TO_HARVEST, calculator.calculate(plot).stage)
         assertTrue(calculator.isReadyToHarvest(plot))
     }
+
+    @Test
+    fun durationMultiplier_acceleratesGrowthDeterministically() {
+        val wateredAt = 1_000_000L
+        val plot = GardenPlot(
+            plotIndex = 0,
+            plantType = PlantType.STRAWBERRY, // 60s base
+            plantedAtEpochMs = wateredAt,
+            wateredAtEpochMs = wateredAt,
+        )
+        // Lv2 Compost = 0.70f -> 42_000ms
+        val at42s = calculator.calculate(
+            plot = plot,
+            nowEpochMs = wateredAt + 42_000L,
+            durationMultiplier = 0.70f,
+        )
+        assertEquals(PlotStage.READY_TO_HARVEST, at42s.stage)
+        assertEquals(0L, at42s.remainingMs)
+    }
 }

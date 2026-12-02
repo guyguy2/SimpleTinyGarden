@@ -8,6 +8,7 @@ data class GardenPlot(
     val plantType: PlantType? = null,
     val plantedAtEpochMs: Long? = null,
     val wateredAtEpochMs: Long? = null,
+    val isGolden: Boolean = false,
 ) {
     init {
         require(plotIndex in 0 until PlantCatalog.PLOT_COUNT) {

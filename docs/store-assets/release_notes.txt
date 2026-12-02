@@ -1,0 +1,6 @@
+Simple Tiny Garden v1.1.0 brings major new 16-bit gameplay depth:
+- 3 new pixel-art crops (8 total): Radish, Blueberry, and Watermelon.
+- 4 permanent Shop upgrades: Copper Water Can (Water All), Harvest Basket (Harvest All + 10% coins), Rich Compost (up to 45% faster growth), and Golden Clover.
+- Rare Golden Crops worth 2x harvest coins.
+- 6 offline Garden Goals with claimable bonus coins.
+- Drag-to-plant, drag-to-water, and drag-to-harvest gestures across the 3x3 bed.

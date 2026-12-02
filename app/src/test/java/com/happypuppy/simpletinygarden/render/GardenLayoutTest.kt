@@ -17,9 +17,19 @@ class GardenLayoutTest {
             GardenLayout.hudCoinRect,
             GardenLayout.hudShopRect,
             GardenLayout.hudCollectionRect,
+            GardenLayout.hudMilestonesRect,
             GardenLayout.hudSettingsRect,
         )
-        val allInteractive = GardenLayout.plotRects + hudButtons + GardenLayout.seedCardRects
+        val quickActionButtons = listOf(
+            GardenLayout.waterAllBtnRect,
+            GardenLayout.harvestAllBtnRect,
+        )
+        val seedBarControls = listOf(
+            GardenLayout.seedPrevPageRect,
+            GardenLayout.seedNextPageRect,
+        ) + GardenLayout.seedCardRects
+
+        val allInteractive = GardenLayout.plotRects + hudButtons + quickActionButtons + seedBarControls
 
         for (r in allInteractive) {
             assertTrue("Expected >= 48 touch height for $r", r.h >= 48f)

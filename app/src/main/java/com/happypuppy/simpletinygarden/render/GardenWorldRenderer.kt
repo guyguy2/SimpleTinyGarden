@@ -19,7 +19,7 @@ import kotlin.random.Random
 
 /**
  * Strict painter's order 16-bit garden renderer with pooled particles, floating popups,
- * watering can animation, and ambient meadow butterflies (zero per-frame heap allocations).
+ * Golden crop highlights, watering can animation, and ambient meadow butterflies.
  */
 class GardenWorldRenderer(
     private val sprites: GardenSprites,
@@ -62,19 +62,22 @@ class GardenWorldRenderer(
     private var waterCanTimer = 0f
     private var elapsed = 0f
 
-    private val particles = Array(64) { Particle() }
-    private val popups = Array(12) { FloatingPopup() }
+    private val particles = Array(96) { Particle() }
+    private val popups = Array(16) { FloatingPopup() }
     private val butterflies = arrayOf(
         Butterfly(baseX = 95f, baseY = 762f, phase = 0.3f, radiusX = 52f, radiusY = 18f, speed = 0.9f),
-        Butterfly(baseX = 435f, baseY = 735f, phase = 2.1f, radiusX = 46f, radiusY = 22f, speed = 0.75f),
-        Butterfly(baseX = 270f, baseY = 205f, phase = 4.2f, radiusX = 68f, radiusY = 14f, speed = 0.85f),
+        Butterfly(baseX = 435f, baseY = 742f, phase = 2.1f, radiusX = 46f, radiusY = 22f, speed = 0.75f),
+        Butterfly(baseX = 270f, baseY = 220f, phase = 4.2f, radiusX = 68f, radiusY = 14f, speed = 0.85f),
     )
 
     private val scratchColor = Color()
+    private val goldenTint = Color(1f, 0.95f, 0.65f, 1f)
+    private val matureTint = Color(0.92f, 0.96f, 0.88f, 1f)
     private val soilShadowColor = Color(0.05f, 0.04f, 0.03f, 0.45f)
     private val bedShadowColor = Color(0.04f, 0.03f, 0.02f, 0.55f)
-    private val badgeBgColor = Color(0.067f, 0.094f, 0.173f, 0.88f)
+    private val badgeBgColor = Color(0.067f, 0.094f, 0.173f, 0.90f)
     private val readyBgColor = Color(0.06f, 0.30f, 0.20f, 0.94f)
+    private val goldenBgColor = Color(0.36f, 0.23f, 0.04f, 0.96f)
     private val waterBgColor = Color(0.07f, 0.25f, 0.42f, 0.94f)
 
     fun emitFromEvents(events: List<GardenEvent>, reducedMotion: Boolean) {
@@ -95,27 +98,64 @@ class GardenWorldRenderer(
                     waterCanTimer = if (reducedMotion) 0f else 0.70f
                     val rect = GardenLayout.plotRects[ev.plotIndex]
                     if (!reducedMotion) {
-                        spawnBurst(rect.centerX, rect.centerY + 8f, 12, GameUiPalette.ACCENT_SKY)
+                        spawnBurst(rect.centerX, rect.centerY + 8f, 10, GameUiPalette.ACCENT_SKY)
+                    }
+                }
+                is GardenEvent.WaterAllTriggered -> {
+                    if (!reducedMotion) {
+                        for (idx in ev.wateredPlotIndices) {
+                            val rect = GardenLayout.plotRects[idx]
+                            spawnBurst(rect.centerX, rect.centerY + 8f, 8, GameUiPalette.ACCENT_SKY)
+                        }
                     }
                 }
                 is GardenEvent.PlotHarvested -> {
                     plotPopTimers[ev.plotIndex] = 1f
                     val rect = GardenLayout.plotRects[ev.plotIndex]
                     if (!reducedMotion) {
-                        spawnBurst(rect.centerX, rect.centerY + 12f, 16, GameUiPalette.ACCENT_WARN)
+                        spawnBurst(
+                            rect.centerX,
+                            rect.centerY + 12f,
+                            if (ev.isGolden) 22 else 14,
+                            GameUiPalette.ACCENT_WARN,
+                        )
                         spawnBurst(rect.centerX, rect.centerY + 12f, 8, GameUiPalette.ACCENT_PRIMARY)
                     }
-                    val label = if (ev.isFirstDiscovery) {
-                        "+${ev.rewardCoins} NEW!"
-                    } else {
-                        "+${ev.rewardCoins}"
+                    val label = when {
+                        ev.isGolden -> "+${ev.rewardCoins} GOLD!"
+                        ev.isFirstDiscovery -> "+${ev.rewardCoins} NEW!"
+                        else -> "+${ev.rewardCoins}"
                     }
-                    val color = if (ev.isFirstDiscovery) {
-                        GameUiPalette.ACCENT_PRIMARY
-                    } else {
-                        GameUiPalette.ACCENT_WARN
+                    val color = when {
+                        ev.isGolden -> GameUiPalette.ACCENT_WARN
+                        ev.isFirstDiscovery -> GameUiPalette.ACCENT_PRIMARY
+                        else -> GameUiPalette.ACCENT_WARN
                     }
                     spawnPopup(rect.centerX, rect.y + rect.h - 10f, label, color)
+                }
+                is GardenEvent.HarvestAllTriggered -> {
+                    spawnPopup(
+                        GardenLayout.hudCoinRect.centerX,
+                        GardenLayout.hudCoinRect.y - 10f,
+                        "+${ev.totalCoins}",
+                        GameUiPalette.ACCENT_WARN,
+                    )
+                }
+                is GardenEvent.UpgradePurchased -> {
+                    spawnPopup(
+                        GardenLayout.hudCoinRect.centerX,
+                        GardenLayout.hudCoinRect.y - 10f,
+                        "-${ev.costPaid}",
+                        GameUiPalette.ACCENT_PRIMARY,
+                    )
+                }
+                is GardenEvent.MilestoneClaimed -> {
+                    spawnPopup(
+                        GardenLayout.hudCoinRect.centerX,
+                        GardenLayout.hudCoinRect.y - 10f,
+                        "+${ev.rewardCoins}",
+                        GameUiPalette.ACCENT_WARN,
+                    )
                 }
                 is GardenEvent.PlotBecameReady -> {
                     val rect = GardenLayout.plotRects[ev.plotIndex]
@@ -136,7 +176,10 @@ class GardenWorldRenderer(
                     activeWaterPlot = -1
                     waterCanTimer = 0f
                 }
-                is GardenEvent.PlotInspected, is GardenEvent.SeedSelected -> Unit
+                is GardenEvent.PlotInspected,
+                is GardenEvent.SeedSelected,
+                is GardenEvent.MilestoneUnlocked,
+                -> Unit
             }
         }
     }
@@ -231,9 +274,10 @@ class GardenWorldRenderer(
         }
         shapes.end()
 
-        // 3. Soil plots, plants, watering can, and butterflies (SpriteBatch)
+        // 3. Soil plots, plants, watering can, and butterflies
         val freeRecoveryCarrot = sim.isFreeRecoveryActive() &&
             sim.state.selectedPlant == PlantCatalog.RECOVERY_PLANT
+        val canIcon = if (sim.upgrades.waterAllUnlocked) sprites.goldCan else sprites.wateringCan
 
         batch.begin()
         for (i in 0 until PlantCatalog.PLOT_COUNT) {
@@ -241,12 +285,10 @@ class GardenWorldRenderer(
             val growth = sim.plotGrowth(i, nowEpochMs)
             val r = GardenLayout.plotRects[i]
 
-            // Soil tile
             val soilTex = sprites.soil(plot.isWatered)
             batch.setColor(Color.WHITE)
             batch.draw(soilTex, r.x, r.y, r.w, r.h)
 
-            // Plant sprite
             val plantType = plot.plantType
             if (plantType != null && growth.stage != PlotStage.EMPTY) {
                 val plantTex = sprites.plantSprite(plantType, growth.stage)
@@ -281,8 +323,12 @@ class GardenWorldRenderer(
                     val drawX = r.centerX - targetW * 0.5f
                     val drawY = r.centerY - targetH * 0.44f + bobY
 
-                    if (growth.stage == PlotStage.MATURE) {
-                        batch.setColor(0.92f, 0.96f, 0.88f, 1f)
+                    if (plot.isGolden &&
+                        (growth.stage == PlotStage.MATURE || growth.stage == PlotStage.READY_TO_HARVEST)
+                    ) {
+                        batch.setColor(goldenTint)
+                    } else if (growth.stage == PlotStage.MATURE) {
+                        batch.setColor(matureTint)
                     } else {
                         batch.setColor(Color.WHITE)
                     }
@@ -307,14 +353,12 @@ class GardenWorldRenderer(
                     batch.setColor(Color.WHITE)
                 }
 
-                // Mini watering can prompt badge on dry planted seed
                 if (growth.stage == PlotStage.PLANTED_SEED) {
                     val canBob = if (reducedMotion) 0f else sin(elapsed * 4.5f + i) * 3f
-                    val canTex = sprites.wateringCan
                     val iconH = 38f
-                    val iconW = iconH * (canTex.width.toFloat() / canTex.height.toFloat())
+                    val iconW = iconH * (canIcon.width.toFloat() / canIcon.height.toFloat())
                     batch.draw(
-                        canTex,
+                        canIcon,
                         r.x + r.w - iconW - 6f,
                         r.y + r.h - iconH - 6f + canBob,
                         iconW,
@@ -324,15 +368,13 @@ class GardenWorldRenderer(
             }
         }
 
-        // Active watering-can pour animation
         if (activeWaterPlot in 0 until PlantCatalog.PLOT_COUNT && waterCanTimer > 0f) {
             val targetRect = GardenLayout.plotRects[activeWaterPlot]
-            val canTex = sprites.wateringCan
             val iconH = 68f
-            val iconW = iconH * (canTex.width.toFloat() / canTex.height.toFloat())
+            val iconW = iconH * (canIcon.width.toFloat() / canIcon.height.toFloat())
             val tilt = 16f + sin((1f - waterCanTimer / 0.70f) * PI).toFloat() * 14f
             batch.draw(
-                canTex,
+                canIcon,
                 targetRect.centerX + 4f,
                 targetRect.centerY + 12f,
                 iconW * 0.3f,
@@ -344,14 +386,13 @@ class GardenWorldRenderer(
                 tilt,
                 0,
                 0,
-                canTex.width,
-                canTex.height,
+                canIcon.width,
+                canIcon.height,
                 false,
                 false,
             )
         }
 
-        // Ambient butterflies
         if (!reducedMotion) {
             val bfTex = sprites.butterfly
             for (b in butterflies) {
@@ -384,10 +425,11 @@ class GardenWorldRenderer(
         }
         batch.end()
 
-        // 4. Plot state highlights, progress bars, badge backgrounds, and particles
+        // 4. Plot highlights, unified progress capsules, badge backgrounds, and particles
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         for (i in 0 until PlantCatalog.PLOT_COUNT) {
+            val plot = sim.state.plots[i]
             val growth = sim.plotGrowth(i, nowEpochMs)
             val r = GardenLayout.plotRects[i]
 
@@ -405,7 +447,14 @@ class GardenWorldRenderer(
                     )
                 }
                 PlotStage.SPROUT, PlotStage.GROWING, PlotStage.MATURE -> {
-                    // Unified countdown capsule + progress bar inside bottom
+                    if (plot.isGolden) {
+                        scratchColor.set(GameUiPalette.ACCENT_WARN.r, GameUiPalette.ACCENT_WARN.g, GameUiPalette.ACCENT_WARN.b, 0.55f)
+                        shapes.color = scratchColor
+                        shapes.rect(r.x + 2f, r.y + 2f, r.w - 4f, 2f)
+                        shapes.rect(r.x + 2f, r.y + r.h - 4f, r.w - 4f, 2f)
+                        shapes.rect(r.x + 2f, r.y + 2f, 2f, r.h - 4f)
+                        shapes.rect(r.x + r.w - 4f, r.y + 2f, 2f, r.h - 4f)
+                    }
                     GameUiPrimitives.drawRoundedRectFilled(
                         shapes, r.x + 10f, r.y + 6f, r.w - 20f, 28f, 8f, badgeBgColor,
                     )
@@ -414,7 +463,7 @@ class GardenWorldRenderer(
                     val barY = r.y + 10f
                     shapes.color = GameUiPalette.BORDER_SUBTLE
                     shapes.rect(barX, barY, barW, 4f)
-                    shapes.color = GameUiPalette.ACCENT_PRIMARY
+                    shapes.color = if (plot.isGolden) GameUiPalette.ACCENT_WARN else GameUiPalette.ACCENT_PRIMARY
                     shapes.rect(barX, barY, barW * growth.progress.coerceIn(0.03f, 1f), 4f)
                 }
                 PlotStage.READY_TO_HARVEST -> {
@@ -423,15 +472,22 @@ class GardenWorldRenderer(
                         GameUiPalette.ACCENT_WARN.r,
                         GameUiPalette.ACCENT_WARN.g,
                         GameUiPalette.ACCENT_WARN.b,
-                        0.45f + 0.40f * pulse,
+                        if (plot.isGolden) 0.70f + 0.30f * pulse else 0.45f + 0.40f * pulse,
                     )
                     shapes.color = scratchColor
-                    shapes.rect(r.x + 2f, r.y + 2f, r.w - 4f, 3f)
-                    shapes.rect(r.x + 2f, r.y + r.h - 5f, r.w - 4f, 3f)
-                    shapes.rect(r.x + 2f, r.y + 2f, 3f, r.h - 4f)
-                    shapes.rect(r.x + r.w - 5f, r.y + 2f, 3f, r.h - 4f)
+                    val thickness = if (plot.isGolden) 4f else 3f
+                    shapes.rect(r.x + 2f, r.y + 2f, r.w - 4f, thickness)
+                    shapes.rect(r.x + 2f, r.y + r.h - 2f - thickness, r.w - 4f, thickness)
+                    shapes.rect(r.x + 2f, r.y + 2f, thickness, r.h - 4f)
+                    shapes.rect(r.x + r.w - 2f - thickness, r.y + 2f, thickness, r.h - 4f)
                     GameUiPrimitives.drawRoundedRectFilled(
-                        shapes, r.centerX - 40f, r.y + 8f, 80f, 23f, 8f, readyBgColor,
+                        shapes,
+                        r.centerX - 46f,
+                        r.y + 8f,
+                        92f,
+                        23f,
+                        8f,
+                        if (plot.isGolden) goldenBgColor else readyBgColor,
                     )
                 }
             }
@@ -449,6 +505,7 @@ class GardenWorldRenderer(
         // 5. Plot labels + floating reward popups
         batch.begin()
         for (i in 0 until PlantCatalog.PLOT_COUNT) {
+            val plot = sim.state.plots[i]
             val growth = sim.plotGrowth(i, nowEpochMs)
             val r = GardenLayout.plotRects[i]
             when (growth.stage) {
@@ -469,13 +526,14 @@ class GardenWorldRenderer(
                 PlotStage.SPROUT, PlotStage.GROWING, PlotStage.MATURE -> {
                     GameUiPrimitives.drawCenteredText(
                         batch, font, layout, GardenSimulation.formatRemaining(growth.remainingMs),
-                        r.centerX, r.y + 24f, 0.34f, GameUiPalette.TEXT_PRIMARY,
+                        r.centerX, r.y + 24f, 0.34f,
+                        if (plot.isGolden) GameUiPalette.ACCENT_WARN else GameUiPalette.TEXT_PRIMARY,
                     )
                 }
                 PlotStage.READY_TO_HARVEST -> {
                     GameUiPrimitives.drawCenteredText(
-                        batch, font, layout, "READY!",
-                        r.centerX, r.y + 19f, 0.38f, GameUiPalette.ACCENT_WARN,
+                        batch, font, layout, if (plot.isGolden) "GOLD 2X!" else "READY!",
+                        r.centerX, r.y + 19f, 0.36f, GameUiPalette.ACCENT_WARN,
                     )
                 }
             }
@@ -486,7 +544,7 @@ class GardenWorldRenderer(
             val alpha = (1f - pop.life / pop.maxLife).coerceIn(0f, 1f)
             scratchColor.set(pop.color.r, pop.color.g, pop.color.b, alpha)
             GameUiPrimitives.drawCenteredText(
-                batch, font, layout, pop.text, pop.x, pop.y, 0.48f, scratchColor,
+                batch, font, layout, pop.text, pop.x, pop.y, 0.46f, scratchColor,
             )
         }
         batch.end()

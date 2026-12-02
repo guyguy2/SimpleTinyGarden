@@ -5,10 +5,13 @@ package com.happypuppy.simpletinygarden.domain.model
  */
 enum class PlantType {
     CARROT,
+    RADISH,
     STRAWBERRY,
+    BLUEBERRY,
     SUNFLOWER,
     TOMATO,
-    PUMPKIN;
+    PUMPKIN,
+    WATERMELON;
 
     companion object {
         /** Returns the matching [PlantType] for an exact persisted enum name, or null if unknown. */

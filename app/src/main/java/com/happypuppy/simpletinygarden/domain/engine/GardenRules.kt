@@ -5,6 +5,8 @@ import com.happypuppy.simpletinygarden.domain.model.PlantCatalog
 import com.happypuppy.simpletinygarden.domain.model.PlantType
 import com.happypuppy.simpletinygarden.domain.model.PlotActionResult
 import com.happypuppy.simpletinygarden.domain.model.PlotStage
+import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 /**
  * Primary gameplay action corresponding to tapping a plot in its current stage.
@@ -57,8 +59,18 @@ class GardenRules(
     ): Boolean = coins >= effectivePlantCost(plantType = plantType, coins = coins, plots = plots)
 
     /** Determines which gameplay action tapping [plot] triggers at [nowEpochMs]. */
-    fun determineTapAction(plot: GardenPlot, nowEpochMs: Long): PlotTapAction =
-        when (growthCalculator.calculate(plot = plot, nowEpochMs = nowEpochMs).stage) {
+    fun determineTapAction(
+        plot: GardenPlot,
+        nowEpochMs: Long,
+        durationMultiplier: Float = 1.0f,
+    ): PlotTapAction =
+        when (
+            growthCalculator.calculate(
+                plot = plot,
+                nowEpochMs = nowEpochMs,
+                durationMultiplier = durationMultiplier,
+            ).stage
+        ) {
             PlotStage.EMPTY -> PlotTapAction.PLANT
             PlotStage.PLANTED_SEED -> PlotTapAction.WATER
             PlotStage.SPROUT, PlotStage.GROWING, PlotStage.MATURE -> PlotTapAction.INSPECT
@@ -126,13 +138,15 @@ class GardenRules(
         )
     }
 
-    /** Validates harvesting [plotIndex] at [nowEpochMs] with current [coins] and discovery flag. */
+    /** Validates harvesting [plotIndex] at [nowEpochMs] with current [coins] and upgrade modifiers. */
     fun validateHarvest(
         plotIndex: Int,
         coins: Int,
         plots: List<GardenPlot>,
         nowEpochMs: Long,
         alreadyDiscovered: Boolean = false,
+        durationMultiplier: Float = 1.0f,
+        harvestBonusMultiplier: Float = 1.0f,
     ): PlotActionResult {
         if (!isValidPlotIndex(plotIndex)) {
             return PlotActionResult.InvalidPlotIndex(plotIndex)
@@ -141,7 +155,11 @@ class GardenRules(
             ?: return PlotActionResult.InvalidPlotIndex(plotIndex)
 
         val plantType = plot.plantType ?: return PlotActionResult.PlotEmpty(plotIndex)
-        val growth = growthCalculator.calculate(plot = plot, nowEpochMs = nowEpochMs)
+        val growth = growthCalculator.calculate(
+            plot = plot,
+            nowEpochMs = nowEpochMs,
+            durationMultiplier = durationMultiplier,
+        )
         if (growth.stage != PlotStage.READY_TO_HARVEST) {
             return PlotActionResult.NotReadyToHarvest(
                 plotIndex = plotIndex,
@@ -151,13 +169,35 @@ class GardenRules(
             )
         }
 
-        val reward = PlantCatalog.configFor(plantType).harvestReward
+        val reward = computeHarvestReward(
+            plantType = plantType,
+            harvestBonusMultiplier = harvestBonusMultiplier,
+            isGolden = plot.isGolden,
+        )
         return PlotActionResult.Harvested(
             plotIndex = plotIndex,
             plantType = plantType,
             rewardCoins = reward,
             newCoinBalance = coins + reward,
             isFirstDiscovery = !alreadyDiscovered,
+            isGolden = plot.isGolden,
         )
+    }
+
+    companion object {
+        fun computeHarvestReward(
+            plantType: PlantType,
+            harvestBonusMultiplier: Float = 1.0f,
+            isGolden: Boolean = false,
+        ): Int {
+            val base = PlantCatalog.configFor(plantType).harvestReward
+            val boosted = if (harvestBonusMultiplier > 1.0001f) {
+                val scaledHundredths = (base * 100.0 * harvestBonusMultiplier.toDouble()).roundToInt()
+                ceil(scaledHundredths / 100.0).toInt()
+            } else {
+                base
+            }
+            return if (isGolden) boosted * 2 else boosted
+        }
     }
 }

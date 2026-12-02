@@ -18,10 +18,10 @@ Simple Tiny Garden
 
 ### Short description (74 / 80 chars)
 ```text
-Cozy 16-bit pocket garden with 8 crops, upgrades, and goals. 100% offline.
+Cozy 16-bit pocket garden with 8 crops & upgrades. 100% offline & ad-free.
 ```
 
-### Full description (1,919 / 4,000 chars)
+### Full description (1,955 / 4,000 chars)
 See `full_desc.txt`.
 
 ### Release notes for `1.1.0 (2)` (473 / 500 chars)
@@ -31,12 +31,14 @@ See `release_notes.txt`.
 - **App icon (`512x512`):** `icon_512.png`
 - **Feature graphic (`1024x500`):** `feature_graphic_1024x500.png`
 - **Phone screenshots (`1080x2424`):**
-  1. `phone_01_gameplay.png` - Live 3x3 16-bit garden bed with crops, watering cues, and paged seed bar
-  2. `phone_02_title.png` - Title overlay with coin and discovery summary
-  3. `phone_03_shop.png` - Seed Shop (8 crops across 2 pages)
-  4. `phone_04_upgrades.png` - Upgrades Shop (Copper Water Can, Harvest Basket, Rich Compost, Golden Clover)
-  5. `phone_05_collection.png` - Plant Collection 2x4 grid with Golden harvest counts
-  6. `phone_06_goals.png` - Offline Garden Goals with claimable bonus coins
+  1. `phone_01_gameplay_garden.png` - Live 3x3 16-bit garden bed with crops and paged seed bar
+  2. `phone_02_gameplay_tending.png` - Active tending across watered and growing plots
+  3. `phone_03_gameplay_harvest.png` - Mature crop harvest and coin collection
+  4. `phone_04_title.png` - Title overlay with coin and discovery summary
+  5. `phone_05_shop.png` - Seed Shop (8 crops across 2 pages)
+  6. `phone_06_upgrades.png` - Upgrades Shop (Copper Water Can, Harvest Basket, Rich Compost, Golden Clover)
+  7. `phone_07_collection.png` - Plant Collection 2x4 grid with Golden harvest counts
+  8. `phone_08_goals.png` - Offline Garden Goals with claimable bonus coins
 
 ---
 

@@ -10,4 +10,6 @@ KEY FEATURES
 - 6 cozy Garden Goals: Unlock and claim bonus coin milestones for your First Harvest, Green Thumb, Full Garden Bed, Botanist, Master Gardener, and Golden Touch.
 - Zero soft-lock guarantee: If you ever run below 5 coins with an empty bed, Carrot seeds become free automatically.
 - Cozy 16-bit audio and accessibility: 9 normalized retro sound effects, a gentle looping 108 BPM pastoral chiptune soundtrack, optional haptics, tabular digits, and Reduced Motion support (honoring both Android system settings and an in-game toggle).
-- 100% offline and private: Zero ads, zero tracking, zero accounts, zero in-app purchases, and zero internet permission required.
+
+100% OFFLINE & AD-FREE
+Simple Tiny Garden works 100% offline with zero ads, zero tracking, zero accounts, zero in-app purchases, and zero internet permission required. Your garden save stays strictly on your device.

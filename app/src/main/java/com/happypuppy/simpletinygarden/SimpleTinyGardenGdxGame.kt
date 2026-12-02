@@ -302,6 +302,6 @@ class SimpleTinyGardenGdxGame(
             "https://play.google.com/store/apps/details?id=$packageName"
 
         const val PRIVACY_POLICY_URL: String =
-            "https://guyguy2.github.io/happypuppy-privacy/"
+            "https://guyguy2.github.io/SimpleTinyGarden/privacy.html"
     }
 }

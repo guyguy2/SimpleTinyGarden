@@ -1,0 +1,105 @@
+package com.happypuppy.simpletinygarden.domain.engine
+
+import com.happypuppy.simpletinygarden.domain.model.GardenPlot
+import com.happypuppy.simpletinygarden.domain.model.PlantCatalog
+import com.happypuppy.simpletinygarden.domain.model.PlantType
+import com.happypuppy.simpletinygarden.domain.model.PlotStage
+import com.happypuppy.simpletinygarden.domain.time.TimeProvider
+import kotlin.math.nextDown
+
+/**
+ * Evaluated deterministic growth snapshot for a garden plot at a given instant.
+ */
+data class PlotGrowthState(
+    val stage: PlotStage,
+    val progress: Float,
+    val remainingMs: Long,
+    val elapsedMs: Long,
+)
+
+/**
+ * Pure deterministic calculator that derives plot growth stage, normalized progress, and
+ * remaining milliseconds from persisted watering timestamps and an injectable [TimeProvider].
+ */
+class GrowthCalculator(
+    private val timeProvider: TimeProvider,
+) {
+    /** Computes the current growth state of [plot] at [nowEpochMs]. */
+    fun calculate(
+        plot: GardenPlot,
+        nowEpochMs: Long = timeProvider.nowEpochMs(),
+    ): PlotGrowthState = calculate(
+        plantType = plot.plantType,
+        wateredAtEpochMs = plot.wateredAtEpochMs,
+        nowEpochMs = nowEpochMs,
+    )
+
+    /** Computes growth state for a [plantType] watered at [wateredAtEpochMs] as of [nowEpochMs]. */
+    fun calculate(
+        plantType: PlantType?,
+        wateredAtEpochMs: Long?,
+        nowEpochMs: Long = timeProvider.nowEpochMs(),
+    ): PlotGrowthState {
+        if (plantType == null) {
+            return PlotGrowthState(
+                stage = PlotStage.EMPTY,
+                progress = 0f,
+                remainingMs = 0L,
+                elapsedMs = 0L,
+            )
+        }
+
+        val growthDurationMs = PlantCatalog.configFor(plantType).growthDurationMs
+        if (wateredAtEpochMs == null) {
+            return PlotGrowthState(
+                stage = PlotStage.PLANTED_SEED,
+                progress = 0f,
+                remainingMs = growthDurationMs,
+                elapsedMs = 0L,
+            )
+        }
+
+        // Clamp negative clock skew so device time adjustments never yield negative progress.
+        val elapsedMs = (nowEpochMs - wateredAtEpochMs).coerceAtLeast(0L)
+        if (elapsedMs >= growthDurationMs) {
+            return PlotGrowthState(
+                stage = PlotStage.READY_TO_HARVEST,
+                progress = READY_THRESHOLD,
+                remainingMs = 0L,
+                elapsedMs = elapsedMs,
+            )
+        }
+
+        // Cap below 1.0f while remainingMs > 0 so Float rounding never promotes prematurely.
+        val progress = (elapsedMs.toDouble() / growthDurationMs.toDouble())
+            .toFloat()
+            .coerceIn(0f, READY_THRESHOLD.nextDown())
+        val remainingMs = growthDurationMs - elapsedMs
+        return PlotGrowthState(
+            stage = stageForProgress(progress),
+            progress = progress,
+            remainingMs = remainingMs,
+            elapsedMs = elapsedMs,
+        )
+    }
+
+    /** Returns true when [plot] has reached [PlotStage.READY_TO_HARVEST] at [nowEpochMs]. */
+    fun isReadyToHarvest(
+        plot: GardenPlot,
+        nowEpochMs: Long = timeProvider.nowEpochMs(),
+    ): Boolean = calculate(plot = plot, nowEpochMs = nowEpochMs).stage == PlotStage.READY_TO_HARVEST
+
+    companion object {
+        const val GROWING_THRESHOLD: Float = 0.33f
+        const val MATURE_THRESHOLD: Float = 0.70f
+        const val READY_THRESHOLD: Float = 1.00f
+
+        /** Maps a watered growth [progress] ratio in `0f..1f` to its [PlotStage]. */
+        fun stageForProgress(progress: Float): PlotStage = when {
+            progress >= READY_THRESHOLD -> PlotStage.READY_TO_HARVEST
+            progress >= MATURE_THRESHOLD -> PlotStage.MATURE
+            progress >= GROWING_THRESHOLD -> PlotStage.GROWING
+            else -> PlotStage.SPROUT
+        }
+    }
+}

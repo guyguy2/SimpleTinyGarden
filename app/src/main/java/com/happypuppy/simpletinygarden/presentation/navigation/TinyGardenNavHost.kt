@@ -106,7 +106,7 @@ fun TinyGardenNavHost(
                             icon = {
                                 Icon(
                                     imageVector = tab.icon,
-                                    contentDescription = label,
+                                    contentDescription = null,
                                 )
                             },
                             label = { Text(text = label) },

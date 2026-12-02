@@ -1,0 +1,39 @@
+package com.happypuppy.simpletinygarden.render
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class GardenLayoutTest {
+    private fun overlaps(a: HitRect, b: HitRect): Boolean =
+        a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y
+
+    private fun insideWorld(r: HitRect): Boolean =
+        r.x >= 0f && r.y >= 0f && r.x + r.w <= GardenLayout.WORLD_W && r.y + r.h <= GardenLayout.WORLD_H
+
+    @Test
+    fun allInteractiveRectsMeetTouchMinimumStayInBoundsAndNeverOverlap() {
+        val hudButtons = listOf(
+            GardenLayout.hudCoinRect,
+            GardenLayout.hudShopRect,
+            GardenLayout.hudCollectionRect,
+            GardenLayout.hudSettingsRect,
+        )
+        val allInteractive = GardenLayout.plotRects + hudButtons + GardenLayout.seedCardRects
+
+        for (r in allInteractive) {
+            assertTrue("Expected >= 48 touch height for $r", r.h >= 48f)
+            assertTrue("Expected >= 48 touch width for $r", r.w >= 48f)
+            assertTrue("Expected rect inside 540x960 world: $r", insideWorld(r))
+        }
+
+        for (i in allInteractive.indices) {
+            for (j in i + 1 until allInteractive.size) {
+                assertFalse(
+                    "Interactive rects overlapped: ${allInteractive[i]} vs ${allInteractive[j]}",
+                    overlaps(allInteractive[i], allInteractive[j]),
+                )
+            }
+        }
+    }
+}

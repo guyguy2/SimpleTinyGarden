@@ -1,18 +1,26 @@
+import com.github.triplet.gradle.androidpublisher.ReleaseStatus
+import java.util.Properties
+
 plugins {
-    alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.ksp)
-    alias(libs.plugins.room)
+    id("com.android.application")
+    id("com.github.triplet.play")
 }
+
+val gdxVersion = "1.14.2"
+val natives: Configuration = configurations.create("natives")
+
+val keystoreProps = Properties().apply {
+    val f = rootProject.file("keystore.properties") // local only, git-ignored
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+
+fun signingValue(env: String, prop: String): String? =
+    System.getenv(env)?.takeIf { it.isNotBlank() }
+        ?: keystoreProps.getProperty(prop)?.takeIf { it.isNotBlank() }
 
 android {
     namespace = "com.happypuppy.simpletinygarden"
-    compileSdk {
-        version = release(37) {
-            minorApiLevel = 1
-        }
-    }
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.happypuppy.simpletinygarden"
@@ -25,13 +33,28 @@ android {
             ?: System.getenv("VERSION_NAME")
             ?: "1.0.0"
 
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        ndk {
+            abiFilters += listOf("arm64-v8a", "x86_64")
+        }
+    }
+
+    val releaseKeystorePath = signingValue("ANDROID_KEYSTORE_PATH", "storeFile")
+    signingConfigs {
+        if (releaseKeystorePath != null) {
+            create("release") {
+                storeFile = file(releaseKeystorePath)
+                storePassword = signingValue("ANDROID_KEYSTORE_PASSWORD", "storePassword")
+                keyAlias = signingValue("ANDROID_KEY_ALIAS", "keyAlias")
+                keyPassword = signingValue("ANDROID_KEY_PASSWORD", "keyPassword")
+            }
+        }
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     buildTypes {
-        debug {
-            isPseudoLocalesEnabled = true
-        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -39,6 +62,11 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            signingConfig = if (releaseKeystorePath != null) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             ndk {
                 debugSymbolLevel = "SYMBOL_TABLE"
             }
@@ -50,14 +78,16 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    buildFeatures {
-        compose = true
-        buildConfig = true
+    sourceSets {
+        getByName("main") {
+            jniLibs.directories.add("src/main/jniLibs")
+        }
     }
 
-    testOptions {
-        unitTests {
-            isReturnDefaultValues = true
+    packaging {
+        jniLibs {
+            // Required for 16 KB page-size alignment on Android 15+/16+.
+            useLegacyPackaging = false
         }
     }
 }
@@ -76,10 +106,7 @@ tasks.withType<Test>().configureEach {
     )
 }
 
-room {
-    schemaDirectory("$projectDir/schemas")
-}
-
+// Local / CI policy gate: Google Play requires targetSdk >= 36 for phone/tablet releases.
 val minPlayTargetSdk = 36
 androidComponents {
     onVariants(selector().withBuildType("release")) { variant ->
@@ -90,47 +117,46 @@ androidComponents {
     }
 }
 
+play {
+    useApplicationDefaultCredentials.set(true)
+    track.set("internal")
+    releaseStatus.set(ReleaseStatus.COMPLETED)
+    defaultToAppBundles.set(true)
+}
+
 dependencies {
-    implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.core.splashscreen)
-    implementation(libs.androidx.lifecycle.runtime.ktx)
-    implementation(libs.androidx.lifecycle.runtime.compose)
-    implementation(libs.androidx.activity.compose)
-    implementation(platform(libs.androidx.compose.bom))
-    implementation(libs.androidx.ui)
-    implementation(libs.androidx.ui.graphics)
-    implementation(libs.androidx.ui.tooling.preview)
-    implementation(libs.androidx.material3)
-    implementation(libs.androidx.material3.adaptive)
-    implementation(libs.androidx.material.icons.extended)
+    implementation("androidx.core:core-splashscreen:1.2.0")
+    implementation("com.badlogicgames.gdx:gdx:$gdxVersion")
+    implementation("com.badlogicgames.gdx:gdx-backend-android:$gdxVersion")
+    natives("com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-arm64-v8a")
+    natives("com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-x86_64")
 
-    implementation(libs.androidx.navigation.compose)
-    implementation(libs.kotlinx.serialization.json)
+    testImplementation("junit:junit:4.13.2")
+}
 
-    implementation(libs.room.runtime)
-    implementation(libs.androidx.room.ktx)
-    ksp(libs.room.compiler)
+val copyAndroidNatives = tasks.register("copyAndroidNatives") {
+    doLast {
+        val jniDir = file("src/main/jniLibs")
+        val arm64Dir = File(jniDir, "arm64-v8a").apply { mkdirs() }
+        val x8664Dir = File(jniDir, "x86_64").apply { mkdirs() }
 
-    implementation(libs.androidx.datastore.preferences)
+        natives.files.forEach { jar ->
+            val outputDir = when {
+                jar.name.contains("natives-arm64-v8a") -> arm64Dir
+                jar.name.contains("natives-x86_64") -> x8664Dir
+                else -> null
+            }
+            if (outputDir != null) {
+                copy {
+                    from(zipTree(jar))
+                    into(outputDir)
+                    include("*.so")
+                }
+            }
+        }
+    }
+}
 
-    implementation(project.dependencies.platform(libs.koin.bom))
-    implementation(libs.koin.core)
-    implementation(libs.koin.android)
-    implementation(libs.koin.androidx.compose)
-
-    testImplementation(libs.junit)
-    testImplementation(libs.kotlinx.coroutines.test)
-    testImplementation(libs.turbine)
-    testImplementation(project.dependencies.platform(libs.koin.bom))
-    testImplementation(libs.koin.test)
-
-    androidTestImplementation(libs.androidx.junit)
-    androidTestImplementation(libs.androidx.espresso.core)
-    androidTestImplementation(libs.room.testing)
-    androidTestImplementation(platform(libs.androidx.compose.bom))
-    androidTestImplementation(libs.androidx.ui.test.junit4)
-    androidTestImplementation(libs.androidx.compose.ui.test.junit4.accessibility)
-
-    debugImplementation(libs.androidx.ui.tooling)
-    debugImplementation(libs.androidx.ui.test.manifest)
+tasks.named("preBuild") {
+    dependsOn(copyAndroidNatives)
 }

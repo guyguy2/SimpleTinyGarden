@@ -1,28 +1,30 @@
-# Simple Tiny Garden
+# Simple Tiny Garden (Android / libGDX 1.14.2)
 
-A calm, cozy, offline-first miniature gardening game for Android built with Kotlin and Jetpack Compose.
+A calm, cozy, offline-first 16-bit pocket gardening game for Android built in Kotlin with **libGDX 1.14.2** (~4.1 MB R8-minified release APK, 60 FPS, 16 KB ELF page aligned, `targetSdk = 36`).
 
 Fully free, zero ads, zero accounts, zero tracking, and zero internet permission required.
 
----
+## Screenshots
 
-## Overview
+| Title | Garden | Seed Shop | Collection | Settings | About |
+|---|---|---|---|---|---|
+| ![Title](screenshots/title.png) | ![Playing](screenshots/playing.png) | ![Shop](screenshots/shop.png) | ![Collection](screenshots/collection.png) | ![Settings](screenshots/settings.png) | ![About](screenshots/about.png) |
 
-Simple Tiny Garden gives you a 3x3 garden bed (`9` plots), `50` starting coins, and five distinct plants to sow, water, grow, and harvest at your own pace. Growth runs deterministically from persisted timestamps rather than background timers or `WorkManager`, so plants continue growing while the app is closed and never wither or die from neglect.
+## Features
 
----
-
-## Gameplay Loop
-
-1. **Select an active seed** from the quick seed bar on the **Garden** screen or from the **Seed Shop** (`CARROT` is selected by default).
-2. **Plant with one tap**: tapping an `EMPTY` plot deducts the active seed cost and plants it atomically in Room.
-3. **Water to start growth**: tapping a `PLANTED_SEED` plot waters it (`wateredAtEpochMs`) and transitions it through 6 deterministic stages:
-   - `EMPTY` -> `PLANTED_SEED` -> `SPROUT` (0% to <33%) -> `GROWING` (33% to <70%) -> `MATURE` (70% to <100%) -> `READY_TO_HARVEST` (100%).
-4. **Inspect anytime**: tapping a growing plot displays its current stage and remaining countdown without interrupting growth.
-5. **Harvest & discover**: tapping a `READY_TO_HARVEST` plot awards harvest coins, updates your **Plant Collection** (`X / 5` discovered and total harvest counts), and resets the plot to `EMPTY`.
-6. **Free Recovery Carrot invariant**: if `coins < 5` (cheapest seed) and all `9` plots are `EMPTY`, planting a `CARROT` costs `0` coins so you can never soft-lock.
-
----
+- **16-Bit SNES/Stardew-Style Pixel Art & Ambient World:**
+  - Full-bleed cozy sunlit meadow backdrop (`bg_garden_meadow.png`) with rustic picket fence, wildflowers, flagstones, and cover-aspect `ExtendViewport` scaling (zero letterboxing).
+  - Alpha-cut 16-bit sprites for dry and wet wooden-framed soil plots, seeds, baby sprouts, growing and ready stages for all 5 crops, golden leaf-embossed coins, tilting watering can animations, and fluttering meadow butterflies.
+  - Pooled soil puffs, water droplet splashes, harvest gold sparkles, gentle breeze sway, and floating reward popups, all gated on Reduced Motion.
+- **Deterministic Real-Time Pocket Gardening Loop:**
+  - Start with a 3x3 raised garden bed (`9` plots), `50` coins, and Carrot seeds selected.
+  - Tap an `EMPTY` plot to sow a seed, tap `PLANTED_SEED` to water it (`wateredAtEpochMs`), and watch it grow across 6 deterministic stages (`EMPTY`, `PLANTED_SEED`, `SPROUT`, `GROWING`, `MATURE`, `READY_TO_HARVEST`) from persisted wall-clock timestamps even while the app is closed.
+  - Tap `READY_TO_HARVEST` crops to collect coins, unlock species in your **Plant Collection** (`X / 5`), and track total harvests.
+  - **Free Recovery Carrot invariant:** if `coins < 5` and all `9` plots are `EMPTY`, planting a Carrot costs `0` coins so you can never soft-lock.
+- **16-Bit Audio, Haptics & Option A Accessibility:**
+  - 8 peak-normalized (`-0.7 dB`) 16-bit mono PCM `.wav` sound effects (`plant`, `water`, `harvest`, `discovery`, `ready_chime`, `select_seed`, `insufficient`, `ui_click`) with cooldown throttling plus a seamless looping 108 BPM pastoral chiptune BGM track (`garden_theme.wav`, `-6.0 dB` peak).
+  - Option A dark-first HUD, bottom Quick Seed Bar, and input-isolated modal cards (Seed Shop, Plant Collection, Settings, Reset Confirmation, About) using baked `36px` anti-aliased BMFont with fixed-width tabular digits (`0123456789`) and `>= 48` virtual-unit touch targets.
+  - Independent Sound Effects, Cozy Music, Haptics, and Reduced Motion toggles (also honoring Android `ANIMATOR_DURATION_SCALE == 0`), auto-pause on background, and Android Back navigation.
 
 ## Plant Catalog
 
@@ -36,88 +38,57 @@ All balancing constants live in [`PlantCatalog.kt`](app/src/main/java/com/happyp
 | Tomato | 20 coins | 3 min | +45 coins |
 | Pumpkin | 30 coins | 5 min | +70 coins |
 
----
+## Architecture
 
-## Visual Craft, Audio & Accessibility
+The domain and simulation layers are 100% pure Kotlin with zero `android.*` or `com.badlogic.gdx.*` imports:
 
-- **Procedural Compose Canvas artwork**: custom layered illustrations for all 5 plants across all 6 visual stages, plus wet-soil darkening, seed pop bounce, water droplet ripples, gentle breeze sway, harvest sparkle bursts, and floating `+N` coin badges.
-- **Procedural PCM sound effects**: synthesized cozy SFX (`AudioTrack` / `SoundPool` pipeline via `PcmSoundSynthesizer` and `GardenSoundEngine`) for planting, watering, harvesting, selecting seeds, and insufficient-coin bumps, with zero bundled binary audio assets.
-- **Typography & theming**: bundled offline `inter_variable.ttf` across all 15 Material 3 typography slots with tabular numerals (`tnum`) on coin balances and countdowns, paired with WCAG-AA Light and Dark color schemes.
-- **Accessibility & resilience**: minimum `48.dp` touch targets, non-color-only state cues (icons, stage labels, progress indicators, and descriptive `contentDescription` semantics), `2.0x` font-scale adaptation (including stacked radio theme controls in Settings), `LocalReducedMotion` (`ANIMATOR_DURATION_SCALE == 0f`) motion suppression, adaptive two-column landscape layout, and externalized `strings.xml` resources.
+```text
+app/src/main/
+├── assets/
+│   ├── fonts/          # 36px anti-aliased BMFont with fixed-width digits (arcade_ui.fnt + .png)
+│   ├── images/         # Happy Puppy Apps brand badge
+│   ├── music/          # Looping 108 BPM pastoral chiptune BGM (garden_theme.wav)
+│   ├── sfx/            # 8 peak-normalized 16-bit WAV SFX
+│   └── sprites/        # 16-bit meadow backdrop, dry/wet soil plots, 5 crop growth lines, props
+├── res/                # Adaptive vector icon, splash icon, zero-flash #0B1020 styles
+└── java/com/happypuppy/simpletinygarden/
+    ├── AndroidLauncher.kt            # SplashScreen hold, edge-to-edge dark bars, reduced-motion reader
+    ├── SimpleTinyGardenGdxGame.kt    # ApplicationAdapter, ExtendViewport (540x960), lifecycle wiring
+    ├── domain/                       # Pure-Kotlin PlantCatalog, GrowthCalculator, GardenRules, TimeProvider
+    ├── sim/                          # Pure-Kotlin GardenSimulation, GardenEvent, GardenSaveCodec, GamePhase
+    ├── render/                       # GardenLayout, GardenSprites, GardenWorldRenderer (pooled VFX)
+    ├── audio/                        # GardenAudioController (SFX pool, BGM loop, haptics, micro-shake)
+    ├── input/                        # GardenInputController (unprojected touch + modal isolation + Back)
+    ├── ui/                           # GameUiPrimitives, GardenHudAndModals (HUD, Quick Seed Bar, Modals)
+    └── data/                         # GardenRepository (corruption-safe libGDX Preferences persistence)
+```
 
----
+## Build & Verify
+
+Requires JDK 17+ (e.g., Android Studio JBR) and Android SDK Platform 36.
+
+```bash
+# Run all 24 pure-JVM unit tests, debug lint, and R8-minified release APK build
+JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" \
+  ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
+```
+
+The `:app:copyAndroidNatives` Gradle task automatically extracts 16 KB ELF-aligned `libgdx.so` libraries (`arm64-v8a` and `x86_64`) into `app/src/main/jniLibs/` (git-ignored) before compilation.
+
+### Install & Run on Emulator (`emulator-5564`)
+
+```bash
+adb -s emulator-5564 install -r app/build/outputs/apk/release/app-release.apk
+adb -s emulator-5564 shell am start -W -n com.happypuppy.simpletinygarden/.AndroidLauncher
+```
 
 ## Tech Stack
 
-- **Language & Build**: Kotlin `2.4.21`, AGP `9.5.2`, Gradle `9.9.2`, KSP `2.3.14`
-- **SDK**: `minSdk = 26`, `targetSdk = 36`, `compileSdk = 37` (minor `1`)
-- **UI**: Jetpack Compose BOM `2026.11.01`, Material 3, Material Icons Extended `1.7.8`, Navigation Compose `2.10.2` (type-safe `@Serializable` routes)
-- **Persistence**: Room `2.8.5` (`withTransaction` atomic economy/plot updates, exported schemas), DataStore Preferences `1.3.0`
-- **DI & Async**: Koin `4.2.2`, Kotlin Coroutines `1.11.0`, `kotlinx-serialization-json` `1.13.0`
-- **Testing**: JUnit `4.13.2`, Turbine `1.2.1`, Compose UI Test + Accessibility Test Framework (`ui-test-junit4-accessibility`)
-
----
-
-## Architecture
-
-Single-module MVI + Repository architecture under `app/src/main/java/com/happypuppy/simpletinygarden/`:
-
-```text
-app/src/main/java/com/happypuppy/simpletinygarden/
-├── MainActivity.kt               # Single-activity host, edge-to-edge, SplashScreen
-├── TinyGardenApplication.kt      # Koin initialization
-├── audio/                        # PcmSoundSynthesizer, GardenSoundEngine, SoundEffect
-├── data/
-│   ├── local/                    # TinyGardenDatabase, entities, DAOs, UserPreferencesDataStore
-│   └── repository/               # GardenRepositoryImpl, PreferencesRepositoryImpl
-├── di/                           # Koin modules (data, domain, audio, presentation)
-├── domain/
-│   ├── engine/                   # Deterministic GrowthCalculator and GardenRules
-│   ├── model/                    # PlantCatalog, PlantType, PlotStage, GardenState, ThemeMode
-│   ├── repository/               # Repository interfaces
-│   └── time/                     # Injectable TimeProvider and SystemTimeProvider
-├── presentation/
-│   ├── collection/               # CollectionScreen, CollectionViewModel, UiState
-│   ├── components/               # GardenArtworkCanvas, PlantIllustration, PlotTile, QuickSeedBar, TopCoinBar, SettingsComponents
-│   ├── garden/                   # GardenScreen, GardenViewModel, Action/Event/UiState
-│   ├── navigation/               # TinyGardenRoute (@Serializable) and TinyGardenNavHost
-│   ├── settings/                 # SettingsScreen, AboutScreen, SettingsViewModel, AppVersionInfo
-│   └── shop/                     # ShopScreen, ShopViewModel, Action/Event/UiState
-└── ui/theme/                     # Color.kt, Theme.kt, Type.kt, SharedUiTokens.kt
-```
-
----
-
-## Building & Testing
-
-The Gradle daemon is configured for JDK 21 (`gradle/gradle-daemon-jvm.properties`), with JVM 17 bytecode compatibility.
-
-```bash
-# Run JVM unit tests (domain, repository, ViewModels, audio, WCAG contrast, typography, string-literal guards)
-JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ./gradlew :app:testDebugUnitTest
-
-# Build debug APK, run unit tests, and run debug lint
-JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
-
-# Run unit tests, release lint, and R8-minified release APK build
-JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ./gradlew :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
-
-# Run Room + Compose UI + ATF accessibility instrumented tests on an explicit emulator serial
-JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ANDROID_SERIAL=emulator-5564 ./gradlew :app:connectedDebugAndroidTest
-```
-
-Note: Always target an explicit emulator serial (`ANDROID_SERIAL=emulator-NNNN` or `adb -s emulator-NNNN`) when running instrumented tests or installing builds.
-
----
-
-## Future Roadmap
-
-- Additional seasonal plants, pots, and decorative garden beds
-- Optional cozy daily harvest goals and milestone badges
-- Localization and regional translations
-- Signed Google Play release pipeline and store listing assets
-
----
+- **Engine:** libGDX `1.14.2`
+- **Language:** Kotlin (JVM 17 target)
+- **Android SDK:** `minSdk = 26`, `compileSdk = 36`, `targetSdk = 36`
+- **Build:** Android Gradle Plugin `9.5.2`, Gradle `9.9.2`, R8 minification + resource shrinking, 16 KB ELF aligned `arm64-v8a` & `x86_64`
+- **Testing:** JUnit `4.13.2` (24 JVM unit tests)
 
 ## License
 

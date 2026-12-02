@@ -1,13 +1,39 @@
 package com.happypuppy.simpletinygarden.di
 
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.room.Room
+import com.happypuppy.simpletinygarden.data.local.TinyGardenDatabase
+import com.happypuppy.simpletinygarden.data.local.UserPreferencesDataStore
+import com.happypuppy.simpletinygarden.data.local.userPreferencesDataStore
+import com.happypuppy.simpletinygarden.data.repository.GardenRepositoryImpl
+import com.happypuppy.simpletinygarden.data.repository.PreferencesRepositoryImpl
 import com.happypuppy.simpletinygarden.domain.engine.GardenRules
 import com.happypuppy.simpletinygarden.domain.engine.GrowthCalculator
+import com.happypuppy.simpletinygarden.domain.repository.GardenRepository
+import com.happypuppy.simpletinygarden.domain.repository.PreferencesRepository
 import com.happypuppy.simpletinygarden.domain.time.SystemTimeProvider
 import com.happypuppy.simpletinygarden.domain.time.TimeProvider
+import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.module
 
-/** Persistence and preference bindings (populated in Ticket #36). */
-val dataModule = module { }
+/** Persistence and preference bindings. */
+val dataModule = module {
+    single {
+        Room.databaseBuilder(
+            androidContext(),
+            TinyGardenDatabase::class.java,
+            TinyGardenDatabase.DATABASE_NAME,
+        ).build()
+    }
+    single { get<TinyGardenDatabase>().gardenStateDao() }
+    single { get<TinyGardenDatabase>().gardenPlotDao() }
+    single { get<TinyGardenDatabase>().plantStatDao() }
+    single<DataStore<Preferences>> { androidContext().userPreferencesDataStore }
+    single { UserPreferencesDataStore(dataStore = get()) }
+    single<GardenRepository> { GardenRepositoryImpl(database = get(), gardenRules = get()) }
+    single<PreferencesRepository> { PreferencesRepositoryImpl(preferencesDataStore = get()) }
+}
 
 /** Domain time, growth, and garden rule bindings. */
 val domainModule = module {

@@ -37,6 +37,8 @@ class FakeGardenRepository(
         private set
     var harvestCalls: Int = 0
         private set
+    var resetCalls: Int = 0
+        private set
 
     /** Optional gate awaited inside [harvestPlot] to test concurrent double-tap guards. */
     var harvestGate: CompletableDeferred<Unit>? = null
@@ -159,6 +161,7 @@ class FakeGardenRepository(
     }
 
     override suspend fun resetGarden() {
+        resetCalls += 1
         stateFlow.value = GardenState()
         statsFlow.value = PlantType.entries.map { PlantStat(plantType = it) }
     }

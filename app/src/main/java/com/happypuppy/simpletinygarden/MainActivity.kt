@@ -11,14 +11,20 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import com.happypuppy.simpletinygarden.domain.model.ThemeMode
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.happypuppy.simpletinygarden.domain.model.UserPreferences
+import com.happypuppy.simpletinygarden.domain.repository.PreferencesRepository
 import com.happypuppy.simpletinygarden.presentation.navigation.TinyGardenNavHost
 import com.happypuppy.simpletinygarden.ui.theme.TinyGardenTheme
+import org.koin.android.ext.android.inject
 
 /** Single-activity host for Simple Tiny Garden with edge-to-edge rendering and SplashScreen. */
 class MainActivity : ComponentActivity() {
+
+    private val preferencesRepository: PreferencesRepository by inject()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -26,7 +32,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         setContent {
-            val themeMode = ThemeMode.SYSTEM
+            val userPreferences by preferencesRepository.userPreferences.collectAsStateWithLifecycle(
+                initialValue = UserPreferences(),
+            )
+            val themeMode = userPreferences.themeMode
             val useDarkTheme = themeMode.isDark(isSystemInDarkTheme())
 
             DisposableEffect(useDarkTheme) {
@@ -43,7 +52,10 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
 
-            TinyGardenTheme(themeMode = themeMode) {
+            TinyGardenTheme(
+                themeMode = themeMode,
+                hapticsEnabled = userPreferences.hapticsEnabled,
+            ) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background,

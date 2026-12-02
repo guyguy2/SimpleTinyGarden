@@ -27,11 +27,11 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.happypuppy.simpletinygarden.R
-import com.happypuppy.simpletinygarden.presentation.collection.CollectionScreen
+import com.happypuppy.simpletinygarden.presentation.collection.CollectionRoot
 import com.happypuppy.simpletinygarden.presentation.garden.GardenRoot
 import com.happypuppy.simpletinygarden.presentation.settings.AboutScreen
-import com.happypuppy.simpletinygarden.presentation.settings.SettingsScreen
-import com.happypuppy.simpletinygarden.presentation.shop.ShopScreen
+import com.happypuppy.simpletinygarden.presentation.settings.SettingsRoot
+import com.happypuppy.simpletinygarden.presentation.shop.ShopRoot
 
 private data class TopLevelTab(
     val route: TinyGardenRoute,
@@ -131,13 +131,15 @@ fun TinyGardenNavHost(
                 )
             }
             composable<TinyGardenRoute.Shop> {
-                ShopScreen()
+                ShopRoot(
+                    onNavigateToGarden = { navigateTopLevel(TinyGardenRoute.Garden) },
+                )
             }
             composable<TinyGardenRoute.Collection> {
-                CollectionScreen()
+                CollectionRoot()
             }
             composable<TinyGardenRoute.Settings> {
-                SettingsScreen(
+                SettingsRoot(
                     onOpenAbout = {
                         navController.navigate(TinyGardenRoute.About) {
                             launchSingleTop = true

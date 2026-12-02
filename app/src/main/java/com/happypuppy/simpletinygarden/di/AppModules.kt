@@ -14,7 +14,10 @@ import com.happypuppy.simpletinygarden.domain.repository.GardenRepository
 import com.happypuppy.simpletinygarden.domain.repository.PreferencesRepository
 import com.happypuppy.simpletinygarden.domain.time.SystemTimeProvider
 import com.happypuppy.simpletinygarden.domain.time.TimeProvider
+import com.happypuppy.simpletinygarden.presentation.collection.CollectionViewModel
 import com.happypuppy.simpletinygarden.presentation.garden.GardenViewModel
+import com.happypuppy.simpletinygarden.presentation.settings.SettingsViewModel
+import com.happypuppy.simpletinygarden.presentation.shop.ShopViewModel
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
@@ -44,7 +47,7 @@ val domainModule = module {
     single { GardenRules(growthCalculator = get()) }
 }
 
-/** ViewModel bindings (populated in Tickets #37-#38). */
+/** ViewModel bindings. */
 val presentationModule = module {
     viewModel {
         GardenViewModel(
@@ -53,6 +56,23 @@ val presentationModule = module {
             timeProvider = get(),
             growthCalculator = get(),
             gardenRules = get(),
+        )
+    }
+    viewModel {
+        ShopViewModel(
+            gardenRepository = get(),
+            gardenRules = get(),
+        )
+    }
+    viewModel {
+        CollectionViewModel(
+            gardenRepository = get(),
+        )
+    }
+    viewModel {
+        SettingsViewModel(
+            preferencesRepository = get(),
+            gardenRepository = get(),
         )
     }
 }

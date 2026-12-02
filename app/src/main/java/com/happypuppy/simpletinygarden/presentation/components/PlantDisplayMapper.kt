@@ -80,5 +80,18 @@ fun formatRemainingTime(resources: Resources, remainingMs: Long): String {
     }
 }
 
+/** Formats a plant's total growth duration into a human-friendly label (e.g., `30 sec`, `2 min`). */
+@Composable
+fun formatGrowthDuration(durationMs: Long): String {
+    val totalSeconds = durationMs.toDisplaySeconds()
+    val minutes = totalSeconds / 60
+    val seconds = totalSeconds % 60
+    return when {
+        minutes == 0 -> stringResource(R.string.duration_seconds, seconds)
+        seconds == 0 -> stringResource(R.string.duration_minutes, minutes)
+        else -> stringResource(R.string.duration_minutes_seconds, minutes, seconds)
+    }
+}
+
 private fun Long.toDisplaySeconds(): Int =
     if (this <= 0L) 0 else ((this + 999L) / 1000L).toInt()

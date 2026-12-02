@@ -1,0 +1,22 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp"
+    android:height="200dp"
+    android:viewportWidth="240"
+    android:viewportHeight="240">
+    <!-- Cozy sprout inside the Android 12+ circular splash safe zone -->
+    <path
+        android:fillColor="#A16207"
+        android:pathData="M78,154 C78,139 97,132 120,132 C143,132 162,139 162,154 L156,164 C146,170 94,170 84,164 Z" />
+    <path
+        android:fillColor="#3F6212"
+        android:pathData="M116,96 L124,96 L124,142 L116,142 Z" />
+    <path
+        android:fillColor="#65A30D"
+        android:pathData="M120,108 C100,108 86,94 86,78 C104,78 118,90 120,108 Z" />
+    <path
+        android:fillColor="#65A30D"
+        android:pathData="M120,104 C140,104 154,90 154,74 C136,74 122,86 120,104 Z" />
+    <path
+        android:fillColor="#FDE047"
+        android:pathData="M120,66 A6,6 0 1,1 119.9,66 Z" />
+</vector>

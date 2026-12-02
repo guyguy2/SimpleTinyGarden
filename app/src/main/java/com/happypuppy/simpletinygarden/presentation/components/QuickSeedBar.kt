@@ -1,6 +1,7 @@
 package com.happypuppy.simpletinygarden.presentation.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -26,6 +27,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -42,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import com.happypuppy.simpletinygarden.R
 import com.happypuppy.simpletinygarden.domain.model.PlantCatalog
 import com.happypuppy.simpletinygarden.domain.model.PlantType
+import com.happypuppy.simpletinygarden.domain.model.PlotStage
 import com.happypuppy.simpletinygarden.presentation.garden.SeedOptionUi
 import com.happypuppy.simpletinygarden.ui.theme.AppShapes
 import com.happypuppy.simpletinygarden.ui.theme.AppSpacing
@@ -202,14 +205,17 @@ private fun SeedOptionChip(
     } else {
         BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     }
+    val interactionSource = remember { MutableInteractionSource() }
 
     Surface(
         onClick = onClick,
+        interactionSource = interactionSource,
         shape = AppShapes.medium,
         color = containerColor,
         contentColor = contentColor,
         border = borderStroke,
         modifier = modifier
+            .tactilePressScale(interactionSource = interactionSource, pressedScale = 0.96f)
             .defaultMinSize(minWidth = 92.dp, minHeight = AppSpacing.minTouchTarget)
             .semantics(mergeDescendants = true) {
                 role = Role.RadioButton
@@ -227,10 +233,11 @@ private fun SeedOptionChip(
                 horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = option.plantType.iconVector(),
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
+                PlantIllustrationCanvas(
+                    plantType = option.plantType,
+                    stage = PlotStage.READY_TO_HARVEST,
+                    muted = !option.isAffordable && !option.isSelected,
+                    modifier = Modifier.size(28.dp),
                 )
                 if (option.isSelected) {
                     Icon(

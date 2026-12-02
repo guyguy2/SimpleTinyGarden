@@ -34,11 +34,17 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -49,11 +55,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.happypuppy.simpletinygarden.R
+import com.happypuppy.simpletinygarden.audio.LocalSoundEffectPlayer
+import com.happypuppy.simpletinygarden.audio.SoundEffect
 import com.happypuppy.simpletinygarden.domain.model.PlantCatalog
 import com.happypuppy.simpletinygarden.domain.model.PlantType
 import com.happypuppy.simpletinygarden.domain.model.PlotStage
+import com.happypuppy.simpletinygarden.presentation.components.FloatingRewardEvent
+import com.happypuppy.simpletinygarden.presentation.components.FloatingRewardOverlay
 import com.happypuppy.simpletinygarden.presentation.components.ObserveAsEvents
 import com.happypuppy.simpletinygarden.presentation.components.PlotTile
+import com.happypuppy.simpletinygarden.presentation.components.PlotVisualEffects
 import com.happypuppy.simpletinygarden.presentation.components.QuickSeedBar
 import com.happypuppy.simpletinygarden.presentation.components.TopCoinBar
 import com.happypuppy.simpletinygarden.presentation.components.displayNameRes
@@ -61,6 +72,7 @@ import com.happypuppy.simpletinygarden.presentation.components.formatRemainingTi
 import com.happypuppy.simpletinygarden.presentation.components.labelRes
 import com.happypuppy.simpletinygarden.ui.theme.AppShapes
 import com.happypuppy.simpletinygarden.ui.theme.AppSpacing
+import com.happypuppy.simpletinygarden.ui.theme.LocalHapticsEnabled
 import com.happypuppy.simpletinygarden.ui.theme.TinyGardenTheme
 import com.happypuppy.simpletinygarden.ui.theme.darkModeCardBorder
 import kotlinx.coroutines.launch
@@ -82,6 +94,12 @@ fun GardenRoot(
     val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
     val coroutineScope = rememberCoroutineScope()
+    val soundPlayer = LocalSoundEffectPlayer.current
+    val haptic = LocalHapticFeedback.current
+    val hapticsEnabled = LocalHapticsEnabled.current
+    val plotEffects = remember { mutableStateMapOf<Int, PlotVisualEffects>() }
+    val floatingRewards = remember { mutableStateListOf<FloatingRewardEvent>() }
+    var nextRewardId by remember { mutableLongStateOf(1L) }
 
     LifecycleStartEffect(Unit) {
         viewModel.onAction(GardenAction.OnLifecycleStart)
@@ -95,12 +113,29 @@ fun GardenRoot(
             GardenEvent.NavigateToShop -> onOpenShop()
             GardenEvent.NavigateToCollection -> onOpenCollection()
             GardenEvent.NavigateToSettings -> onOpenSettings()
-            is GardenEvent.PlotPlanted,
-            is GardenEvent.PlotWatered,
-            -> {
+            is GardenEvent.PlotPlanted -> {
+                soundPlayer.play(SoundEffect.PLANT)
+                if (hapticsEnabled) {
+                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                }
+                val current = plotEffects[event.plotIndex] ?: PlotVisualEffects()
+                plotEffects[event.plotIndex] = current.copy(plantNonce = current.plantNonce + 1)
+                snackbarHostState.currentSnackbarData?.dismiss()
+            }
+            is GardenEvent.PlotWatered -> {
+                soundPlayer.play(SoundEffect.WATER)
+                if (hapticsEnabled) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+                val current = plotEffects[event.plotIndex] ?: PlotVisualEffects()
+                plotEffects[event.plotIndex] = current.copy(waterNonce = current.waterNonce + 1)
                 snackbarHostState.currentSnackbarData?.dismiss()
             }
             is GardenEvent.PlotStillGrowing -> {
+                soundPlayer.play(SoundEffect.SELECT)
+                if (hapticsEnabled) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
                 val plantName = resources.getString(event.plantType.displayNameRes())
                 val stageName = resources.getString(event.stage.labelRes())
                 val remaining = formatRemainingTime(resources, event.remainingMs)
@@ -119,6 +154,20 @@ fun GardenRoot(
                 }
             }
             is GardenEvent.PlotHarvested -> {
+                soundPlayer.play(SoundEffect.HARVEST)
+                if (hapticsEnabled) {
+                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                }
+                val current = plotEffects[event.plotIndex] ?: PlotVisualEffects()
+                plotEffects[event.plotIndex] = current.copy(harvestNonce = current.harvestNonce + 1)
+                floatingRewards.add(
+                    FloatingRewardEvent(
+                        id = nextRewardId++,
+                        plotIndex = event.plotIndex,
+                        rewardCoins = event.rewardCoins,
+                        isFirstDiscovery = event.isFirstDiscovery,
+                    ),
+                )
                 val plantName = resources.getString(event.plantType.displayNameRes())
                 val message = if (event.isFirstDiscovery) {
                     resources.getString(
@@ -142,6 +191,10 @@ fun GardenRoot(
                 }
             }
             is GardenEvent.InsufficientCoins -> {
+                soundPlayer.play(SoundEffect.BUMP)
+                if (hapticsEnabled) {
+                    haptic.performHapticFeedback(HapticFeedbackType.Reject)
+                }
                 val plantName = resources.getString(event.plantType.displayNameRes())
                 val message = if (event.isFreeRecoveryActive) {
                     resources.getString(
@@ -181,10 +234,30 @@ fun GardenRoot(
         }
     }
 
+    val handleAction: (GardenAction) -> Unit = { action ->
+        if (action is GardenAction.OnSelectSeed) {
+            val isAffordable = state.seedOptions
+                .firstOrNull { it.plantType == action.plantType }
+                ?.isAffordable ?: true
+            soundPlayer.play(if (isAffordable) SoundEffect.SELECT else SoundEffect.BUMP)
+            if (hapticsEnabled) {
+                haptic.performHapticFeedback(
+                    if (isAffordable) HapticFeedbackType.Confirm else HapticFeedbackType.Reject,
+                )
+            }
+        }
+        viewModel.onAction(action)
+    }
+
     GardenScreen(
         state = state,
-        onAction = viewModel::onAction,
+        onAction = handleAction,
         snackbarHostState = snackbarHostState,
+        plotEffects = plotEffects,
+        floatingRewards = floatingRewards,
+        onFloatingRewardFinished = { id ->
+            floatingRewards.removeAll { it.id == id }
+        },
         modifier = modifier,
     )
 }
@@ -199,6 +272,9 @@ fun GardenScreen(
     onAction: (GardenAction) -> Unit,
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    plotEffects: Map<Int, PlotVisualEffects> = emptyMap(),
+    floatingRewards: List<FloatingRewardEvent> = emptyList(),
+    onFloatingRewardFinished: (Long) -> Unit = {},
 ) {
     Box(modifier = modifier.fillMaxSize()) {
         BoxWithConstraints(
@@ -237,6 +313,9 @@ fun GardenScreen(
                                 plots = state.plots,
                                 selectedSeed = state.selectedPlant,
                                 onPlotTap = { plotIndex -> onAction(GardenAction.OnPlotTap(plotIndex)) },
+                                plotEffects = plotEffects,
+                                floatingRewards = floatingRewards,
+                                onFloatingRewardFinished = onFloatingRewardFinished,
                                 modifier = Modifier.widthIn(max = 420.dp),
                             )
                         }
@@ -288,6 +367,9 @@ fun GardenScreen(
                         plots = state.plots,
                         selectedSeed = state.selectedPlant,
                         onPlotTap = { plotIndex -> onAction(GardenAction.OnPlotTap(plotIndex)) },
+                        plotEffects = plotEffects,
+                        floatingRewards = floatingRewards,
+                        onFloatingRewardFinished = onFloatingRewardFinished,
                         modifier = Modifier.widthIn(max = 420.dp),
                     )
 
@@ -429,6 +511,9 @@ private fun GardenPlotGrid(
     plots: List<PlotTileUi>,
     selectedSeed: PlantType,
     onPlotTap: (Int) -> Unit,
+    plotEffects: Map<Int, PlotVisualEffects>,
+    floatingRewards: List<FloatingRewardEvent>,
+    onFloatingRewardFinished: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val isLargeFont = LocalDensity.current.fontScale > 1.3f
@@ -477,12 +562,25 @@ private fun GardenPlotGrid(
                                 .weight(1f)
                                 .aspectRatio(1f)
                         }
-                        PlotTile(
-                            plot = plot,
-                            selectedSeed = selectedSeed,
-                            onClick = { onPlotTap(plot.plotIndex) },
-                            modifier = tileModifier,
-                        )
+                        val plotRewards = floatingRewards.filter { it.plotIndex == plot.plotIndex }
+                        Box(modifier = tileModifier) {
+                            PlotTile(
+                                plot = plot,
+                                selectedSeed = selectedSeed,
+                                onClick = { onPlotTap(plot.plotIndex) },
+                                effects = plotEffects[plot.plotIndex] ?: PlotVisualEffects(),
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                            if (plotRewards.isNotEmpty()) {
+                                FloatingRewardOverlay(
+                                    rewards = plotRewards,
+                                    onRewardFinished = onFloatingRewardFinished,
+                                    modifier = Modifier
+                                        .align(Alignment.TopCenter)
+                                        .padding(top = AppSpacing.xs),
+                                )
+                            }
+                        }
                     }
                 }
             }

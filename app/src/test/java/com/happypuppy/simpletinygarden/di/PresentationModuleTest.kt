@@ -3,6 +3,8 @@ package com.happypuppy.simpletinygarden.di
 import android.app.Application
 import android.content.Context
 import androidx.lifecycle.SavedStateHandle
+import com.happypuppy.simpletinygarden.audio.PcmSoundSynthesizer
+import com.happypuppy.simpletinygarden.audio.SoundEffectPlayer
 import com.happypuppy.simpletinygarden.data.local.TinyGardenDatabase
 import com.happypuppy.simpletinygarden.domain.engine.GardenRules
 import com.happypuppy.simpletinygarden.domain.engine.GrowthCalculator
@@ -16,15 +18,15 @@ import org.koin.test.verify.verify
 
 /**
  * Verifies Koin dependency graph completeness across [dataModule], [domainModule],
- * and [presentationModule].
+ * [audioModule], and [presentationModule].
  */
 class PresentationModuleTest {
 
     @OptIn(KoinExperimentalAPI::class)
     @Test
-    fun presentationModule_verifiesWithDataAndDomainModules() {
+    fun presentationModule_verifiesWithDataDomainAndAudioModules() {
         val combined = module {
-            includes(dataModule, domainModule, presentationModule)
+            includes(dataModule, domainModule, audioModule, presentationModule)
         }
         combined.verify(
             extraTypes = listOf(
@@ -37,6 +39,8 @@ class PresentationModuleTest {
                 GardenRules::class,
                 GrowthCalculator::class,
                 TimeProvider::class,
+                PcmSoundSynthesizer::class,
+                SoundEffectPlayer::class,
             ),
         )
     }

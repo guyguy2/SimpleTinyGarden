@@ -3,6 +3,9 @@ package com.happypuppy.simpletinygarden.di
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.room.Room
+import com.happypuppy.simpletinygarden.audio.GardenSoundEngine
+import com.happypuppy.simpletinygarden.audio.PcmSoundSynthesizer
+import com.happypuppy.simpletinygarden.audio.SoundEffectPlayer
 import com.happypuppy.simpletinygarden.data.local.TinyGardenDatabase
 import com.happypuppy.simpletinygarden.data.local.UserPreferencesDataStore
 import com.happypuppy.simpletinygarden.data.local.userPreferencesDataStore
@@ -47,6 +50,17 @@ val domainModule = module {
     single { GardenRules(growthCalculator = get()) }
 }
 
+/** Synthesized cozy audio bindings. */
+val audioModule = module {
+    single { PcmSoundSynthesizer() }
+    single<SoundEffectPlayer> {
+        GardenSoundEngine(
+            context = androidContext(),
+            synthesizer = get(),
+        )
+    }
+}
+
 /** ViewModel bindings. */
 val presentationModule = module {
     viewModel {
@@ -81,5 +95,6 @@ val presentationModule = module {
 val appModules = listOf(
     dataModule,
     domainModule,
+    audioModule,
     presentationModule,
 )

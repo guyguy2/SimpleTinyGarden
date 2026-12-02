@@ -18,6 +18,7 @@
 
 # Koin 4.x
 -keep class com.happypuppy.simpletinygarden.di.** { *; }
+-keep class com.happypuppy.simpletinygarden.audio.** { *; }
 -keepclassmembers class * extends androidx.lifecycle.ViewModel {
     <init>(...);
 }

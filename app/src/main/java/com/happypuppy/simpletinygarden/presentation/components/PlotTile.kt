@@ -3,13 +3,16 @@ package com.happypuppy.simpletinygarden.presentation.components
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -19,6 +22,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -56,9 +60,11 @@ fun PlotTile(
     selectedSeed: PlantType,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    effects: PlotVisualEffects = PlotVisualEffects(),
 ) {
     val gardenColors = LocalGardenColors.current
     val reducedMotion = LocalReducedMotion.current
+    val interactionSource = remember { MutableInteractionSource() }
     val animatedProgress by animateFloatAsState(
         targetValue = plot.progress.coerceIn(0f, 1f),
         animationSpec = tween(durationMillis = if (reducedMotion) 0 else 250),
@@ -125,11 +131,13 @@ fun PlotTile(
 
     Surface(
         onClick = onClick,
+        interactionSource = interactionSource,
         shape = AppShapes.large,
         color = containerColor,
         contentColor = contentColor,
         border = borderStroke,
         modifier = modifier
+            .tactilePressScale(interactionSource = interactionSource, pressedScale = 0.95f)
             .defaultMinSize(
                 minWidth = AppSpacing.minTouchTarget,
                 minHeight = AppSpacing.minTouchTarget,
@@ -145,17 +153,28 @@ fun PlotTile(
                 .fillMaxSize()
                 .padding(AppSpacing.sm),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .heightIn(min = 44.dp),
             ) {
+                GardenArtworkCanvas(
+                    plotIndex = plot.plotIndex,
+                    plantType = plot.plantType,
+                    stage = plot.stage,
+                    isWatered = plot.isWatered,
+                    effects = effects,
+                    modifier = Modifier.fillMaxSize(),
+                )
                 Icon(
                     imageVector = plot.stage.iconVector(),
                     contentDescription = null,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .size(14.dp),
                 )
             }
 
@@ -269,13 +288,19 @@ private fun PlotTileStatesPreview() {
                     modifier = Modifier.size(104.dp),
                 )
                 PlotTile(
-                    plot = PlotTileUi(1, PlantType.STRAWBERRY, PlotStage.GROWING, 0.52f, 29_000L, true),
+                    plot = PlotTileUi(1, PlantType.CARROT, PlotStage.PLANTED_SEED, 0f, 30_000L, false),
                     selectedSeed = PlantType.CARROT,
                     onClick = {},
                     modifier = Modifier.size(104.dp),
                 )
                 PlotTile(
-                    plot = PlotTileUi(2, PlantType.SUNFLOWER, PlotStage.READY_TO_HARVEST, 1f, 0L, true),
+                    plot = PlotTileUi(2, PlantType.STRAWBERRY, PlotStage.GROWING, 0.52f, 29_000L, true),
+                    selectedSeed = PlantType.CARROT,
+                    onClick = {},
+                    modifier = Modifier.size(104.dp),
+                )
+                PlotTile(
+                    plot = PlotTileUi(3, PlantType.SUNFLOWER, PlotStage.READY_TO_HARVEST, 1f, 0L, true),
                     selectedSeed = PlantType.CARROT,
                     onClick = {},
                     modifier = Modifier.size(104.dp),

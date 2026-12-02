@@ -1,6 +1,9 @@
 package com.happypuppy.simpletinygarden.presentation.shop
 
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -63,15 +66,19 @@ import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.happypuppy.simpletinygarden.R
+import com.happypuppy.simpletinygarden.audio.LocalSoundEffectPlayer
+import com.happypuppy.simpletinygarden.audio.SoundEffect
 import com.happypuppy.simpletinygarden.domain.model.PlantType
 import com.happypuppy.simpletinygarden.presentation.components.AppTopBar
 import com.happypuppy.simpletinygarden.presentation.components.ObserveAsEvents
 import com.happypuppy.simpletinygarden.presentation.components.PlantIllustrationSlot
 import com.happypuppy.simpletinygarden.presentation.components.displayNameRes
 import com.happypuppy.simpletinygarden.presentation.components.formatGrowthDuration
+import com.happypuppy.simpletinygarden.presentation.components.tactilePressScale
 import com.happypuppy.simpletinygarden.ui.theme.AppShapes
 import com.happypuppy.simpletinygarden.ui.theme.AppSpacing
 import com.happypuppy.simpletinygarden.ui.theme.LocalHapticsEnabled
+import com.happypuppy.simpletinygarden.ui.theme.LocalReducedMotion
 import com.happypuppy.simpletinygarden.ui.theme.TinyGardenTheme
 import com.happypuppy.simpletinygarden.ui.theme.darkModeCardBorder
 import com.happypuppy.simpletinygarden.ui.theme.tabular
@@ -92,10 +99,17 @@ fun ShopRoot(
     val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
     val coroutineScope = rememberCoroutineScope()
+    val soundPlayer = LocalSoundEffectPlayer.current
+    val haptic = LocalHapticFeedback.current
+    val hapticsEnabled = LocalHapticsEnabled.current
 
     ObserveAsEvents(viewModel.events) { event ->
         when (event) {
             is ShopEvent.SeedSelected -> {
+                soundPlayer.play(SoundEffect.SELECT)
+                if (hapticsEnabled) {
+                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                }
                 val plantName = resources.getString(event.plantType.displayNameRes())
                 val message = resources.getString(R.string.shop_feedback_selected, plantName)
                 val actionLabel = resources.getString(R.string.shop_action_go_to_garden)
@@ -112,6 +126,10 @@ fun ShopRoot(
                 }
             }
             is ShopEvent.SeedUnaffordable -> {
+                soundPlayer.play(SoundEffect.BUMP)
+                if (hapticsEnabled) {
+                    haptic.performHapticFeedback(HapticFeedbackType.Reject)
+                }
                 val plantName = resources.getString(event.plantType.displayNameRes())
                 val message = resources.getString(
                     R.string.shop_feedback_unaffordable,
@@ -222,6 +240,13 @@ private fun CoinBalancePill(
     coins: Int,
     modifier: Modifier = Modifier,
 ) {
+    val reducedMotion = LocalReducedMotion.current
+    val animatedCoins by animateIntAsState(
+        targetValue = coins,
+        animationSpec = tween(durationMillis = if (reducedMotion) 0 else 420),
+        label = "shopCoinCounter",
+    )
+    val displayCoins = if (reducedMotion) coins else animatedCoins
     val balanceDescription = stringResource(R.string.cd_coin_balance, coins)
     Surface(
         shape = AppShapes.extraLarge,
@@ -246,7 +271,7 @@ private fun CoinBalancePill(
                 modifier = Modifier.size(18.dp),
             )
             Text(
-                text = stringResource(R.string.coins_label, coins),
+                text = stringResource(R.string.coins_label, displayCoins),
                 style = MaterialTheme.typography.titleSmall.tabular(),
                 maxLines = 1,
             )
@@ -292,8 +317,6 @@ private fun ShopSeedCard(
     onSelectClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val haptic = LocalHapticFeedback.current
-    val hapticsEnabled = LocalHapticsEnabled.current
     val plantName = stringResource(item.plantType.displayNameRes())
     val growthLabel = formatGrowthDuration(item.growthDurationMs)
 
@@ -425,19 +448,19 @@ private fun ShopSeedCard(
                 }
             }
 
-            val handleClick: () -> Unit = {
-                if (hapticsEnabled) {
-                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                }
-                onSelectClick()
-            }
+            val buttonInteractionSource = remember { MutableInteractionSource() }
 
             when {
                 item.isSelected -> {
                     FilledTonalButton(
-                        onClick = handleClick,
+                        onClick = onSelectClick,
+                        interactionSource = buttonInteractionSource,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .tactilePressScale(
+                                interactionSource = buttonInteractionSource,
+                                pressedScale = 0.97f,
+                            )
                             .heightIn(min = AppSpacing.minTouchTarget)
                             .testTag("shop_select_button_${item.plantType.name}"),
                     ) {
@@ -452,9 +475,14 @@ private fun ShopSeedCard(
                 }
                 item.isAffordable -> {
                     Button(
-                        onClick = handleClick,
+                        onClick = onSelectClick,
+                        interactionSource = buttonInteractionSource,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .tactilePressScale(
+                                interactionSource = buttonInteractionSource,
+                                pressedScale = 0.97f,
+                            )
                             .heightIn(min = AppSpacing.minTouchTarget)
                             .testTag("shop_select_button_${item.plantType.name}"),
                     ) {
@@ -463,9 +491,14 @@ private fun ShopSeedCard(
                 }
                 else -> {
                     OutlinedButton(
-                        onClick = handleClick,
+                        onClick = onSelectClick,
+                        interactionSource = buttonInteractionSource,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .tactilePressScale(
+                                interactionSource = buttonInteractionSource,
+                                pressedScale = 0.97f,
+                            )
                             .heightIn(min = AppSpacing.minTouchTarget)
                             .testTag("shop_select_button_${item.plantType.name}"),
                     ) {

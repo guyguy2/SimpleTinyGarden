@@ -5,12 +5,9 @@ import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Eco
 import androidx.compose.material.icons.rounded.LocalFlorist
-import androidx.compose.material.icons.rounded.Park
 import androidx.compose.material.icons.rounded.Spa
 import androidx.compose.material.icons.rounded.WaterDrop
-import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.Yard
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -38,15 +35,6 @@ fun PlotStage.labelRes(): Int = when (this) {
     PlotStage.GROWING -> R.string.stage_growing
     PlotStage.MATURE -> R.string.stage_mature
     PlotStage.READY_TO_HARVEST -> R.string.stage_ready
-}
-
-/** Returns a distinct Material Rounded icon vector representing [PlantType]. */
-fun PlantType.iconVector(): ImageVector = when (this) {
-    PlantType.CARROT -> Icons.Rounded.Eco
-    PlantType.STRAWBERRY -> Icons.Rounded.LocalFlorist
-    PlantType.SUNFLOWER -> Icons.Rounded.WbSunny
-    PlantType.TOMATO -> Icons.Rounded.Spa
-    PlantType.PUMPKIN -> Icons.Rounded.Park
 }
 
 /** Returns a non-color-only status icon representing [PlotStage]. */

@@ -11,10 +11,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.happypuppy.simpletinygarden.audio.SoundEffectPlayer
 import com.happypuppy.simpletinygarden.domain.model.UserPreferences
 import com.happypuppy.simpletinygarden.domain.repository.PreferencesRepository
 import com.happypuppy.simpletinygarden.presentation.navigation.TinyGardenNavHost
@@ -25,6 +28,7 @@ import org.koin.android.ext.android.inject
 class MainActivity : ComponentActivity() {
 
     private val preferencesRepository: PreferencesRepository by inject()
+    private val soundEffectPlayer: SoundEffectPlayer by inject()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -37,6 +41,17 @@ class MainActivity : ComponentActivity() {
             )
             val themeMode = userPreferences.themeMode
             val useDarkTheme = themeMode.isDark(isSystemInDarkTheme())
+
+            LaunchedEffect(userPreferences.soundEnabled) {
+                soundEffectPlayer.setEnabled(userPreferences.soundEnabled)
+            }
+
+            LifecycleStartEffect(soundEffectPlayer) {
+                soundEffectPlayer.warmUp()
+                onStopOrDispose {
+                    soundEffectPlayer.release()
+                }
+            }
 
             DisposableEffect(useDarkTheme) {
                 enableEdgeToEdge(
@@ -55,6 +70,7 @@ class MainActivity : ComponentActivity() {
             TinyGardenTheme(
                 themeMode = themeMode,
                 hapticsEnabled = userPreferences.hapticsEnabled,
+                soundEffectPlayer = soundEffectPlayer,
             ) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),

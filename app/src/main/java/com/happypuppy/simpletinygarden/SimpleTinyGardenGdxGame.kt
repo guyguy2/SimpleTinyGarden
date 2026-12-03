@@ -3,6 +3,7 @@ package com.happypuppy.simpletinygarden
 import com.badlogic.gdx.ApplicationAdapter
 import com.badlogic.gdx.Gdx
 import com.badlogic.gdx.Input
+import com.badlogic.gdx.InputAdapter
 import com.badlogic.gdx.graphics.GL20
 import com.badlogic.gdx.graphics.OrthographicCamera
 import com.badlogic.gdx.graphics.Texture
@@ -26,6 +27,7 @@ import com.happypuppy.simpletinygarden.ui.ActiveSheet
 import com.happypuppy.simpletinygarden.ui.AppBuildInfo
 import com.happypuppy.simpletinygarden.ui.GameUiPalette
 import com.happypuppy.simpletinygarden.ui.GardenHudAndModals
+import com.happypuppy.simpletinygarden.ui.StartupSplashController
 
 class SimpleTinyGardenGdxGame(
     private val buildInfo: AppBuildInfo,
@@ -52,6 +54,7 @@ class SimpleTinyGardenGdxGame(
 
     private val frameEvents = ArrayList<GardenEvent>(16)
     private val shakeOffset = FloatArray(2)
+    private val startupSplash = StartupSplashController()
     private var visibleLeftX = 0f
     private var visibleBottomY = 0f
     private var systemReducedMotion = buildInfo.systemReducedMotion
@@ -149,7 +152,49 @@ class SimpleTinyGardenGdxGame(
         applyEdgeToEdgeViewport(Gdx.graphics.width, Gdx.graphics.height)
 
         Gdx.input.setCatchKey(Input.Keys.BACK, true)
-        Gdx.input.inputProcessor = inputController
+        Gdx.input.inputProcessor = object : InputAdapter() {
+            override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
+                if (startupSplash.isActive) {
+                    if (startupSplash.skip()) {
+                        audio.playUiClick()
+                    }
+                    return true
+                }
+                return inputController.touchDown(screenX, screenY, pointer, button)
+            }
+
+            override fun touchDragged(screenX: Int, screenY: Int, pointer: Int): Boolean {
+                if (startupSplash.isActive) return true
+                return inputController.touchDragged(screenX, screenY, pointer)
+            }
+
+            override fun touchUp(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
+                if (startupSplash.isActive) return true
+                return inputController.touchUp(screenX, screenY, pointer, button)
+            }
+
+            override fun touchCancelled(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
+                if (startupSplash.isActive) return true
+                return inputController.touchCancelled(screenX, screenY, pointer, button)
+            }
+
+            override fun keyDown(keycode: Int): Boolean {
+                if (startupSplash.isActive) {
+                    if (keycode == Input.Keys.BACK ||
+                        keycode == Input.Keys.ESCAPE ||
+                        keycode == Input.Keys.ENTER ||
+                        keycode == Input.Keys.SPACE
+                    ) {
+                        if (startupSplash.skip()) {
+                            audio.playUiClick()
+                        }
+                        return true
+                    }
+                    return false
+                }
+                return inputController.keyDown(keycode)
+            }
+        }
     }
 
     private fun persistGarden() {
@@ -208,24 +253,30 @@ class SimpleTinyGardenGdxGame(
     }
 
     override fun render() {
-        val rawDt = Gdx.graphics.deltaTime.coerceIn(0f, 0.05f)
+        val rawDt = Gdx.graphics.deltaTime
+        val dt = rawDt.coerceIn(0f, 0.05f)
         val nowEpochMs = timeProvider.nowEpochMs()
         val effectiveReducedMotion = hudAndModals.settings.reducedMotion || systemReducedMotion
 
-        if (!hudAndModals.hasModalOpen) {
-            simulation.tick(rawDt, nowEpochMs)
-        }
-        audio.updateMusicForPhase(simulation.phase, hudAndModals.hasModalOpen)
+        if (startupSplash.isActive) {
+            startupSplash.step(rawDt, effectiveReducedMotion)
+            frameEvents.clear()
+        } else {
+            if (!hudAndModals.hasModalOpen) {
+                simulation.tick(dt, nowEpochMs)
+            }
 
-        frameEvents.clear()
-        simulation.drainEvents(frameEvents)
-        if (frameEvents.isNotEmpty()) {
-            audio.handleEvents(frameEvents)
-            worldRenderer.emitFromEvents(frameEvents, effectiveReducedMotion)
-        }
+            frameEvents.clear()
+            simulation.drainEvents(frameEvents)
+            if (frameEvents.isNotEmpty()) {
+                audio.handleEvents(frameEvents)
+                worldRenderer.emitFromEvents(frameEvents, effectiveReducedMotion)
+            }
 
-        worldRenderer.update(rawDt, effectiveReducedMotion)
-        audio.updateShake(rawDt, shakeOffset)
+            worldRenderer.update(dt, effectiveReducedMotion)
+            audio.updateShake(dt, shakeOffset)
+        }
+        audio.updateMusicForPhase(simulation.phase, hudAndModals.hasModalOpen || startupSplash.isActive)
 
         camera.position.set(
             GardenLayout.WORLD_W * 0.5f + shakeOffset[0],
@@ -245,27 +296,47 @@ class SimpleTinyGardenGdxGame(
         shapes.projectionMatrix = camera.combined
         batch.projectionMatrix = camera.combined
 
-        worldRenderer.render(
-            shapes = shapes,
-            batch = batch,
-            font = font,
-            layout = layout,
-            sim = simulation,
-            nowEpochMs = nowEpochMs,
-            leftX = visibleLeftX,
-            bottomY = visibleBottomY,
-            worldW = viewport.worldWidth,
-            worldH = viewport.worldHeight,
-            reducedMotion = effectiveReducedMotion,
-        )
+        if (!startupSplash.isActive || startupSplash.isRevealingUnderlying) {
+            worldRenderer.render(
+                shapes = shapes,
+                batch = batch,
+                font = font,
+                layout = layout,
+                sim = simulation,
+                nowEpochMs = nowEpochMs,
+                leftX = visibleLeftX,
+                bottomY = visibleBottomY,
+                worldW = viewport.worldWidth,
+                worldH = viewport.worldHeight,
+                reducedMotion = effectiveReducedMotion,
+            )
 
-        // Reset camera shake before HUD and modals so UI stays steady.
-        camera.position.set(GardenLayout.WORLD_W * 0.5f, GardenLayout.WORLD_H * 0.5f, 0f)
-        camera.update()
-        shapes.projectionMatrix = camera.combined
-        batch.projectionMatrix = camera.combined
+            // Reset camera shake before HUD and modals so UI stays steady.
+            camera.position.set(GardenLayout.WORLD_W * 0.5f, GardenLayout.WORLD_H * 0.5f, 0f)
+            camera.update()
+            shapes.projectionMatrix = camera.combined
+            batch.projectionMatrix = camera.combined
 
-        hudAndModals.render(shapes, batch, font, layout, simulation, nowEpochMs)
+            hudAndModals.render(shapes, batch, font, layout, simulation, nowEpochMs)
+        }
+
+        if (startupSplash.isActive) {
+            camera.position.set(GardenLayout.WORLD_W * 0.5f, GardenLayout.WORLD_H * 0.5f, 0f)
+            camera.update()
+            shapes.projectionMatrix = camera.combined
+            batch.projectionMatrix = camera.combined
+
+            hudAndModals.renderStartupSplash(
+                shapes = shapes,
+                batch = batch,
+                font = font,
+                layout = layout,
+                backdropAlpha = startupSplash.backdropAlpha,
+                contentAlpha = startupSplash.contentAlpha,
+                contentScale = startupSplash.contentScale,
+                progress = startupSplash.progress,
+            )
+        }
 
         if (!firstFrameNotified) {
             firstFrameNotified = true

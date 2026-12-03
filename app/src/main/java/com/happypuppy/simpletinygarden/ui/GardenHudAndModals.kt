@@ -103,6 +103,10 @@ class GardenHudAndModals(
     private val rateBtnRect = HitRect()
 
     private val scratchColor = Color()
+    private val scratchAccent = Color()
+    private val scratchGold = Color()
+    private val scratchTextPrimary = Color()
+    private val scratchTextSecondary = Color()
     private val mutedGreen = Color(0.08f, 0.24f, 0.19f, 1f)
     private val mutedGold = Color(0.28f, 0.20f, 0.06f, 1f)
     private val waterBtnBg = Color(0.09f, 0.30f, 0.48f, 0.96f)
@@ -145,6 +149,159 @@ class GardenHudAndModals(
         if (index >= 0) {
             seedPage = index / GardenLayout.SEEDS_PER_PAGE
         }
+    }
+
+    fun renderStartupSplash(
+        shapes: ShapeRenderer,
+        batch: SpriteBatch,
+        font: BitmapFont,
+        layout: GlyphLayout,
+        backdropAlpha: Float,
+        contentAlpha: Float,
+        contentScale: Float,
+        progress: Float,
+    ) {
+        val bgAlpha = backdropAlpha.coerceIn(0f, 1f)
+        val fgAlpha = contentAlpha.coerceIn(0f, 1f)
+        if (bgAlpha <= 0.001f && fgAlpha <= 0.001f) return
+
+        val cx = GardenLayout.WORLD_W * 0.5f
+        val cy = GardenLayout.WORLD_H * 0.5f
+        val scale = contentScale.coerceIn(0.85f, 1.05f)
+
+        val mascotY = cy + 165f
+        val studioTitleY = cy + 54f
+        val presentsY = cy + 20f
+        val dividerY = cy - 16f
+        val emblemY = cy - 78f
+        val gameTitleY = cy - 144f
+        val taglineY = cy - 180f
+        val barW = 200f
+        val barH = 5f
+        val barY = 92f
+        val skipHintY = 60f
+
+        GameUiPrimitives.enableAlphaBlend()
+        shapes.begin(ShapeRenderer.ShapeType.Filled)
+
+        if (bgAlpha > 0.001f) {
+            scratchColor.set(GameUiPalette.BG_CANVAS).apply { a = bgAlpha }
+            shapes.color = scratchColor
+            shapes.rect(leftX, bottomY, fullW, fullH)
+        }
+
+        if (fgAlpha > 0.001f) {
+            // Cozy emerald and warm-gold ambient halos behind the studio mascot
+            scratchGold.set(GameUiPalette.ACCENT_WARN).apply { a = 0.055f * fgAlpha }
+            shapes.color = scratchGold
+            shapes.circle(cx, mascotY, 132f * scale, 36)
+            scratchAccent.set(GameUiPalette.ACCENT_PRIMARY).apply { a = 0.105f * fgAlpha }
+            shapes.color = scratchAccent
+            shapes.circle(cx, mascotY, 90f * scale, 32)
+
+            // Emerald divider pill with warm-gold accent center
+            scratchAccent.set(GameUiPalette.ACCENT_PRIMARY).apply { a = 0.78f * fgAlpha }
+            GameUiPrimitives.drawRoundedRectFilled(
+                shapes = shapes,
+                x = cx - 30f,
+                y = dividerY - 1.5f,
+                w = 60f,
+                h = 3f,
+                radius = 1.5f,
+                color = scratchAccent,
+            )
+            scratchGold.set(GameUiPalette.ACCENT_WARN).apply { a = 0.90f * fgAlpha }
+            GameUiPrimitives.drawRoundedRectFilled(
+                shapes = shapes,
+                x = cx - 7f,
+                y = dividerY - 1.5f,
+                w = 14f,
+                h = 3f,
+                radius = 1.5f,
+                color = scratchGold,
+            )
+
+            // Sprout garden emblem badge
+            val emblemSize = 58f * scale
+            val half = emblemSize * 0.5f
+            val ex = cx - half
+            val ey = emblemY - half
+            scratchAccent.set(GameUiPalette.ACCENT_PRIMARY).apply { a = fgAlpha }
+            GameUiPrimitives.drawRoundedRectFilled(shapes, ex, ey, emblemSize, emblemSize, 15f, scratchAccent)
+            scratchColor.set(GameUiPalette.SURFACE_ELEVATED).apply { a = fgAlpha }
+            GameUiPrimitives.drawRoundedRectFilled(
+                shapes, ex + 2.5f, ey + 2.5f, emblemSize - 5f, emblemSize - 5f, 13f, scratchColor,
+            )
+            scratchGold.set(GameUiPalette.ACCENT_WARN).apply { a = 0.22f * fgAlpha }
+            shapes.color = scratchGold
+            shapes.circle(cx, emblemY, emblemSize * 0.34f, 24)
+
+            // Bottom progress track and emerald fill
+            scratchColor.set(GameUiPalette.SURFACE_ELEVATED).apply { a = fgAlpha }
+            GameUiPrimitives.drawRoundedRectFilled(
+                shapes = shapes,
+                x = cx - barW * 0.5f,
+                y = barY,
+                w = barW,
+                h = barH,
+                radius = barH * 0.5f,
+                color = scratchColor,
+            )
+            val fillW = (barW * progress.coerceIn(0f, 1f)).coerceAtLeast(if (progress > 0f) barH else 0f)
+            if (fillW > 0f) {
+                scratchAccent.set(GameUiPalette.ACCENT_PRIMARY).apply { a = fgAlpha }
+                GameUiPrimitives.drawRoundedRectFilled(
+                    shapes = shapes,
+                    x = cx - barW * 0.5f,
+                    y = barY,
+                    w = fillW,
+                    h = barH,
+                    radius = barH * 0.5f,
+                    color = scratchAccent,
+                )
+            }
+        }
+        shapes.end()
+
+        if (fgAlpha <= 0.001f) return
+
+        scratchTextPrimary.set(GameUiPalette.TEXT_PRIMARY).apply { a = fgAlpha }
+        scratchTextSecondary.set(GameUiPalette.TEXT_SECONDARY).apply { a = fgAlpha }
+
+        batch.begin()
+        val logoTex = sprites.happyPuppyLogo
+        val logoAspect = logoTex.width.toFloat() / logoTex.height.coerceAtLeast(1).toFloat()
+        val drawW = 216f * scale
+        val drawH = drawW / logoAspect
+        batch.setColor(1f, 1f, 1f, fgAlpha)
+        batch.draw(logoTex, cx - drawW * 0.5f, mascotY - drawH * 0.5f, drawW, drawH)
+
+        val sproutTex = sprites.sprout
+        val sproutAspect = sproutTex.width.toFloat() / sproutTex.height.coerceAtLeast(1).toFloat()
+        val sproutH = 38f * scale
+        val sproutW = sproutH * sproutAspect
+        batch.draw(sproutTex, cx - sproutW * 0.5f, emblemY - sproutH * 0.5f, sproutW, sproutH)
+        batch.setColor(1f, 1f, 1f, 1f)
+
+        GameUiPrimitives.drawCenteredText(
+            batch, font, layout, "HAPPY PUPPY APPS", cx, studioTitleY, 0.62f, scratchTextPrimary,
+        )
+        GameUiPrimitives.drawCenteredText(
+            batch, font, layout, "PRESENTS", cx, presentsY, 0.36f, scratchTextSecondary,
+        )
+        GameUiPrimitives.drawCenteredText(
+            batch, font, layout, "SIMPLE TINY GARDEN", cx, gameTitleY, 0.66f, scratchTextPrimary,
+        )
+        GameUiPrimitives.drawCenteredText(
+            batch, font, layout, "Cozy 16-bit pocket gardening", cx, taglineY, 0.38f, scratchTextSecondary,
+        )
+        GameUiPrimitives.drawCenteredText(
+            batch, font, layout, "TAP TO SKIP", cx, skipHintY, 0.36f, scratchTextSecondary,
+        )
+        batch.end()
+
+        font.data.setScale(1f)
+        font.color = Color.WHITE
     }
 
     fun render(

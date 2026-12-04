@@ -82,7 +82,7 @@ docs/
 Requires JDK 17+ (e.g., Android Studio JBR) and Android SDK Platform 36.
 
 ```bash
-# Run all 29 pure-JVM unit tests, debug lint, and R8-minified release APK build
+# Run pure-JVM unit tests, debug lint, and R8-minified release APK build
 JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" \
   ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
 ```
@@ -102,7 +102,7 @@ adb -s emulator-5564 shell am start -W -n com.happypuppy.simpletinygarden/.Andro
 - **Language:** Kotlin (JVM 17 target)
 - **Android SDK:** `minSdk = 26`, `compileSdk = 36`, `targetSdk = 36`
 - **Build:** Android Gradle Plugin `9.5.2`, Gradle `9.9.2`, R8 minification + resource shrinking, 16 KB ELF aligned `arm64-v8a` & `x86_64`
-- **Testing:** JUnit `4.13.2` (29 JVM unit tests)
+- **Testing:** JUnit 4 (pure-JVM unit tests)
 
 ## License
 

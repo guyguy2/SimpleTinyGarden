@@ -1,4 +1,4 @@
-Simple Tiny Garden is a calm, cozy, offline-first 16-bit pocket gardening game built for relaxed tap-and-drag play on Android.
+Simple Tiny Garden is a calm, cozy, offline-first 16-bit pocket gardening game built for relaxed tap-and-drag play on Android, with no ads.
 
 Start with a 3x3 raised wooden garden bed, 50 coins, and Carrot seeds. Sow seeds, water them to start growing, watch your pixel-art crops sway in the sunlit meadow, and harvest coins at your own pace. Plants grow deterministically from persisted timestamps even while the app is closed and never wither or die from neglect.
 

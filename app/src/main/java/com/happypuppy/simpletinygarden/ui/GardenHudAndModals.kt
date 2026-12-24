@@ -1622,16 +1622,26 @@ class GardenHudAndModals(
             modalCard.centerX, cardY + cardH - 122f, 0.56f, GameUiPalette.ACCENT_PRIMARY,
         )
         GameUiPrimitives.drawCenteredText(
-            batch, font, layout, "v${buildInfo.versionName} (${buildInfo.versionCode})  |  HappyPuppyApps",
+            batch, font, layout, "v${buildInfo.versionName} (${buildInfo.versionCode})  |  Happy Puppy Apps",
             modalCard.centerX, cardY + cardH - 154f, 0.37f, GameUiPalette.TEXT_SECONDARY,
         )
         GameUiPrimitives.drawCenteredText(
             batch, font, layout, "Calm 16-bit pocket garden",
             modalCard.centerX, cardY + cardH - 182f, 0.39f, GameUiPalette.TEXT_PRIMARY,
         )
+        val trustText = "Offline - Ad-free - No data collected"
+        val baseTrustScale = 0.36f
+        font.data.setScale(baseTrustScale)
+        layout.setText(font, trustText)
+        val maxTrustW = cardW - 116f
+        val trustScale = if (layout.width > maxTrustW && layout.width > 0f) {
+            baseTrustScale * (maxTrustW / layout.width)
+        } else {
+            baseTrustScale
+        }
         GameUiPrimitives.drawCenteredText(
-            batch, font, layout, "Offline-first  -  No data collected",
-            modalCard.centerX, cardY + 237f, 0.36f, GameUiPalette.ACCENT_SUCCESS,
+            batch, font, layout, trustText,
+            modalCard.centerX, cardY + 237f, trustScale, GameUiPalette.ACCENT_SUCCESS,
         )
         GameUiPrimitives.drawCenteredText(
             batch, font, layout, "Privacy Policy",

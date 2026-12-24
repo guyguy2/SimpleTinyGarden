@@ -19,6 +19,8 @@ data class HitRect(
         return this
     }
 
+    fun set(other: HitRect): HitRect = set(other.x, other.y, other.w, other.h)
+
     fun contains(px: Float, py: Float): Boolean =
         px >= x && px <= x + w && py >= y && py <= y + h
 
@@ -104,4 +106,99 @@ object GardenLayout {
         w = WORLD_W - 12f,
         h = SEED_CARD_H + 38f,
     )
+}
+
+/**
+ * Text scales (multiples of the 36px `arcade_ui.fnt` BMFont) for the Settings and About modals.
+ * On Pixel 10 (2 px per world unit, 420 dpi) a scale of `0.58` renders at roughly 16 sp.
+ */
+object ModalTypography {
+    const val SETTINGS_TITLE: Float = 0.86f
+    const val SECTION_HEADER: Float = 0.46f
+    const val ROW_LABEL: Float = 0.58f
+    const val ROW_VALUE: Float = 0.56f
+    const val ROW_TRAILING: Float = 0.52f
+    const val PRIMARY_BUTTON: Float = 0.64f
+
+    const val ABOUT_APP_NAME: Float = 0.70f
+    const val ABOUT_VERSION: Float = 0.48f
+    const val ABOUT_TAGLINE: Float = 0.52f
+    const val ABOUT_TRUST: Float = 0.48f
+    const val ABOUT_LINK_BUTTON: Float = 0.58f
+
+    /**
+     * `GameUiPrimitives.draw*Text` centers the 48px glyph cell, which leaves cap glyphs sitting about
+     * `10 * scale` world units below the requested center (measured on Pixel 10). Shifting the cell
+     * up by that amount optically centers the label in its row or button.
+     */
+    const val CAP_OPTICAL_OFFSET: Float = 10f
+
+    fun opticalCenterY(centerY: Float, scale: Float): Float = centerY + CAP_OPTICAL_OFFSET * scale
+}
+
+/** Settings modal geometry (Y-up world units), sized for [ModalTypography]. */
+object SettingsModalLayout {
+    const val ROW_TEXT_INSET: Float = 16f
+    private const val CARD_W: Float = 468f
+    private const val CARD_H: Float = 596f
+    private const val ROW_H: Float = 52f
+    private const val PAD: Float = 24f
+
+    val card: HitRect = HitRect(
+        x = (GardenLayout.WORLD_W - CARD_W) * 0.5f,
+        y = (GardenLayout.WORLD_H - CARD_H) * 0.5f,
+        w = CARD_W,
+        h = CARD_H,
+    )
+    private val top: Float = card.y + card.h
+    private val rowX: Float = card.x + PAD
+    private val rowW: Float = card.w - PAD * 2f
+
+    val titleCenterY: Float = top - 44f
+    val audioHeaderCenterY: Float = top - 84f
+    val accessibilityHeaderCenterY: Float = top - 298f
+    val headerX: Float = rowX + 4f
+
+    val soundRow: HitRect = HitRect(rowX, top - 156f, rowW, ROW_H)
+    val musicRow: HitRect = HitRect(rowX, top - 216f, rowW, ROW_H)
+    val hapticsRow: HitRect = HitRect(rowX, top - 276f, rowW, ROW_H)
+    val reducedMotionRow: HitRect = HitRect(rowX, top - 370f, rowW, ROW_H)
+    val resetGardenRow: HitRect = HitRect(rowX, top - 436f, rowW, ROW_H)
+    val aboutRow: HitRect = HitRect(rowX, top - 496f, rowW, ROW_H)
+    val doneButton: HitRect = HitRect(rowX, card.y + 20f, rowW, 56f)
+
+    val interactiveRects: List<HitRect> =
+        listOf(soundRow, musicRow, hapticsRow, reducedMotionRow, resetGardenRow, aboutRow, doneButton)
+}
+
+/** About modal geometry (Y-up world units), sized for [ModalTypography]. */
+object AboutModalLayout {
+    private const val CARD_W: Float = 468f
+    private const val CARD_H: Float = 494f
+    private const val PAD: Float = 28f
+
+    val card: HitRect = HitRect(
+        x = (GardenLayout.WORLD_W - CARD_W) * 0.5f,
+        y = (GardenLayout.WORLD_H - CARD_H) * 0.5f,
+        w = CARD_W,
+        h = CARD_H,
+    )
+    private val top: Float = card.y + card.h
+    private val btnX: Float = card.x + PAD
+    private val btnW: Float = card.w - PAD * 2f
+
+    const val LOGO_H: Float = 74f
+    val logoBottomY: Float = top - 98f
+    val appNameCenterY: Float = top - 126f
+    val versionCenterY: Float = top - 162f
+    val taglineCenterY: Float = top - 194f
+
+    val trustPill: HitRect = HitRect(btnX, top - 262f, btnW, 40f)
+    const val TRUST_TEXT_INSET: Float = 12f
+
+    val privacyButton: HitRect = HitRect(btnX, top - 332f, btnW, 52f)
+    val rateButton: HitRect = HitRect(btnX, top - 392f, btnW, 52f)
+    val backButton: HitRect = HitRect(btnX, card.y + 24f, btnW, 56f)
+
+    val interactiveRects: List<HitRect> = listOf(privacyButton, rateButton, backButton)
 }

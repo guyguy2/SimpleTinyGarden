@@ -46,4 +46,29 @@ class GardenLayoutTest {
             }
         }
     }
+
+    @Test
+    fun settingsAndAboutModalTargetsMeetTouchMinimumStayInCardAndNeverOverlap() {
+        val modals = listOf(
+            "Settings" to (SettingsModalLayout.card to SettingsModalLayout.interactiveRects),
+            "About" to (AboutModalLayout.card to AboutModalLayout.interactiveRects),
+        )
+        for ((name, pair) in modals) {
+            val (card, rects) = pair
+            assertTrue("$name card inside 540x960 world: $card", insideWorld(card))
+            for (r in rects) {
+                assertTrue("$name: expected >= 48 touch height for $r", r.h >= 48f)
+                assertTrue("$name: expected >= 48 touch width for $r", r.w >= 48f)
+                assertTrue(
+                    "$name: expected $r inside card $card",
+                    r.x >= card.x && r.y >= card.y && r.x + r.w <= card.x + card.w && r.y + r.h <= card.y + card.h,
+                )
+            }
+            for (i in rects.indices) {
+                for (j in i + 1 until rects.size) {
+                    assertFalse("$name rects overlapped: ${rects[i]} vs ${rects[j]}", overlaps(rects[i], rects[j]))
+                }
+            }
+        }
+    }
 }

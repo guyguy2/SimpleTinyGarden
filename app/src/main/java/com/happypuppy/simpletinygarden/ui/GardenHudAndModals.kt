@@ -12,9 +12,12 @@ import com.happypuppy.simpletinygarden.domain.model.MilestoneId
 import com.happypuppy.simpletinygarden.domain.model.PlantCatalog
 import com.happypuppy.simpletinygarden.domain.model.PlantType
 import com.happypuppy.simpletinygarden.domain.model.UpgradeType
+import com.happypuppy.simpletinygarden.render.AboutModalLayout
 import com.happypuppy.simpletinygarden.render.GardenLayout
 import com.happypuppy.simpletinygarden.render.GardenSprites
 import com.happypuppy.simpletinygarden.render.HitRect
+import com.happypuppy.simpletinygarden.render.ModalTypography
+import com.happypuppy.simpletinygarden.render.SettingsModalLayout
 import com.happypuppy.simpletinygarden.sim.GamePhase
 import com.happypuppy.simpletinygarden.sim.GardenSimulation
 
@@ -1454,22 +1457,15 @@ class GardenHudAndModals(
         font: BitmapFont,
         layout: GlyphLayout,
     ) {
-        val cardW = 446f
-        val cardH = 556f
-        val cardX = (GardenLayout.WORLD_W - cardW) * 0.5f
-        val cardY = (GardenLayout.WORLD_H - cardH) * 0.5f
-        modalCard.set(cardX, cardY, cardW, cardH)
-
-        val rowX = cardX + 24f
-        val rowW = cardW - 48f
-        val rowH = 50f
-        soundRowRect.set(rowX, cardY + cardH - 134f, rowW, rowH)
-        musicRowRect.set(rowX, cardY + cardH - 194f, rowW, rowH)
-        hapticsRowRect.set(rowX, cardY + cardH - 254f, rowW, rowH)
-        reducedMotionRowRect.set(rowX, cardY + cardH - 336f, rowW, rowH)
-        resetGardenRowRect.set(rowX, cardY + cardH - 402f, rowW, rowH)
-        aboutRowRect.set(rowX, cardY + cardH - 462f, rowW, rowH)
-        closeSheetBtnRect.set(rowX, cardY + 20f, rowW, 52f)
+        modalCard.set(SettingsModalLayout.card)
+        soundRowRect.set(SettingsModalLayout.soundRow)
+        musicRowRect.set(SettingsModalLayout.musicRow)
+        hapticsRowRect.set(SettingsModalLayout.hapticsRow)
+        reducedMotionRowRect.set(SettingsModalLayout.reducedMotionRow)
+        resetGardenRowRect.set(SettingsModalLayout.resetGardenRow)
+        aboutRowRect.set(SettingsModalLayout.aboutRow)
+        closeSheetBtnRect.set(SettingsModalLayout.doneButton)
+        val inset = SettingsModalLayout.ROW_TEXT_INSET
 
         GameUiPrimitives.drawModalBackdropAndCard(
             shapes, leftX, bottomY, fullW, fullH, modalCard, GameUiPalette.ACCENT_PRIMARY,
@@ -1489,11 +1485,13 @@ class GardenHudAndModals(
         batch.begin()
         GameUiPrimitives.drawCenteredText(
             batch, font, layout, "SETTINGS",
-            modalCard.centerX, cardY + cardH - 40f, 0.70f, GameUiPalette.ACCENT_PRIMARY,
+            modalCard.centerX, SettingsModalLayout.titleCenterY, ModalTypography.SETTINGS_TITLE,
+            GameUiPalette.ACCENT_PRIMARY,
         )
         GameUiPrimitives.drawLeftText(
             batch, font, layout, "AUDIO & FEEDBACK",
-            rowX + 4f, cardY + cardH - 72f, 0.34f, GameUiPalette.TEXT_SECONDARY,
+            SettingsModalLayout.headerX, SettingsModalLayout.audioHeaderCenterY, ModalTypography.SECTION_HEADER,
+            GameUiPalette.TEXT_SECONDARY,
         )
         drawToggleRow(batch, font, layout, soundRowRect, "Sound Effects", settings.soundEnabled)
         drawToggleRow(batch, font, layout, musicRowRect, "Cozy Music", settings.musicEnabled)
@@ -1501,33 +1499,43 @@ class GardenHudAndModals(
 
         GameUiPrimitives.drawLeftText(
             batch, font, layout, "ACCESSIBILITY & DATA",
-            rowX + 4f, cardY + cardH - 274f, 0.34f, GameUiPalette.TEXT_SECONDARY,
+            SettingsModalLayout.headerX, SettingsModalLayout.accessibilityHeaderCenterY,
+            ModalTypography.SECTION_HEADER, GameUiPalette.TEXT_SECONDARY,
         )
         drawToggleRow(batch, font, layout, reducedMotionRowRect, "Reduced Motion", settings.reducedMotion)
 
         GameUiPrimitives.drawLeftText(
             batch, font, layout, "Reset Garden",
-            resetGardenRowRect.x + 16f, resetGardenRowRect.centerY, 0.44f, GameUiPalette.ACCENT_DANGER,
+            resetGardenRowRect.x + inset,
+            ModalTypography.opticalCenterY(resetGardenRowRect.centerY, ModalTypography.ROW_LABEL),
+            ModalTypography.ROW_LABEL,
+            GameUiPalette.ACCENT_DANGER,
         )
         GameUiPrimitives.drawRightText(
             batch, font, layout, "CLEAR",
-            resetGardenRowRect.x + resetGardenRowRect.w - 16f, resetGardenRowRect.centerY,
-            0.40f, GameUiPalette.ACCENT_DANGER,
+            resetGardenRowRect.x + resetGardenRowRect.w - inset,
+            ModalTypography.opticalCenterY(resetGardenRowRect.centerY, ModalTypography.ROW_TRAILING),
+            ModalTypography.ROW_TRAILING, GameUiPalette.ACCENT_DANGER,
         )
 
         GameUiPrimitives.drawLeftText(
             batch, font, layout, "About Simple Tiny Garden",
-            aboutRowRect.x + 16f, aboutRowRect.centerY, 0.44f, GameUiPalette.TEXT_PRIMARY,
+            aboutRowRect.x + inset, ModalTypography.opticalCenterY(aboutRowRect.centerY, ModalTypography.ROW_LABEL),
+            ModalTypography.ROW_LABEL, GameUiPalette.TEXT_PRIMARY,
         )
         GameUiPrimitives.drawRightText(
             batch, font, layout, "v${buildInfo.versionName}",
-            aboutRowRect.x + aboutRowRect.w - 16f, aboutRowRect.centerY,
-            0.40f, GameUiPalette.TEXT_SECONDARY,
+            aboutRowRect.x + aboutRowRect.w - inset,
+            ModalTypography.opticalCenterY(aboutRowRect.centerY, ModalTypography.ROW_TRAILING),
+            ModalTypography.ROW_TRAILING, GameUiPalette.TEXT_SECONDARY,
         )
 
         GameUiPrimitives.drawCenteredText(
             batch, font, layout, "DONE",
-            closeSheetBtnRect.centerX, closeSheetBtnRect.centerY, 0.52f, GameUiPalette.BG_CANVAS,
+            closeSheetBtnRect.centerX,
+            ModalTypography.opticalCenterY(closeSheetBtnRect.centerY, ModalTypography.PRIMARY_BUTTON),
+            ModalTypography.PRIMARY_BUTTON,
+            GameUiPalette.BG_CANVAS,
         )
         batch.end()
     }
@@ -1587,15 +1595,11 @@ class GardenHudAndModals(
         font: BitmapFont,
         layout: GlyphLayout,
     ) {
-        val cardW = 436f
-        val cardH = 448f
-        val cardX = (GardenLayout.WORLD_W - cardW) * 0.5f
-        val cardY = (GardenLayout.WORLD_H - cardH) * 0.5f
-        modalCard.set(cardX, cardY, cardW, cardH)
-        val btnW = cardW - 56f
-        privacyBtnRect.set(cardX + 28f, cardY + 150f, btnW, 48f)
-        rateBtnRect.set(cardX + 28f, cardY + 90f, btnW, 48f)
-        closeSheetBtnRect.set(cardX + 28f, cardY + 24f, btnW, 50f)
+        modalCard.set(AboutModalLayout.card)
+        privacyBtnRect.set(AboutModalLayout.privacyButton)
+        rateBtnRect.set(AboutModalLayout.rateButton)
+        closeSheetBtnRect.set(AboutModalLayout.backButton)
+        val trustPill = AboutModalLayout.trustPill
 
         GameUiPrimitives.drawModalBackdropAndCard(
             shapes, leftX, bottomY, fullW, fullH, modalCard, GameUiPalette.ACCENT_PRIMARY,
@@ -1604,7 +1608,8 @@ class GardenHudAndModals(
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         GameUiPrimitives.drawRoundedRectFilled(
-            shapes, cardX + 46f, cardY + 220f, cardW - 92f, 34f, 17f, GameUiPalette.SURFACE_ELEVATED,
+            shapes, trustPill.x, trustPill.y, trustPill.w, trustPill.h, trustPill.h * 0.5f,
+            GameUiPalette.SURFACE_ELEVATED,
         )
         GameUiPrimitives.drawButtonFilled(shapes, privacyBtnRect, GameUiPalette.SURFACE_ELEVATED)
         GameUiPrimitives.drawButtonFilled(shapes, rateBtnRect, GameUiPalette.SURFACE_ELEVATED)
@@ -1613,27 +1618,30 @@ class GardenHudAndModals(
 
         batch.begin()
         val logoTex: Texture = sprites.happyPuppyLogo
-        val logoH = 74f
+        val logoH = AboutModalLayout.LOGO_H
         val logoW = logoH * (logoTex.width.toFloat() / logoTex.height.toFloat())
-        batch.draw(logoTex, modalCard.centerX - logoW * 0.5f, cardY + cardH - 96f, logoW, logoH)
+        batch.draw(logoTex, modalCard.centerX - logoW * 0.5f, AboutModalLayout.logoBottomY, logoW, logoH)
 
         GameUiPrimitives.drawCenteredText(
             batch, font, layout, "SIMPLE TINY GARDEN",
-            modalCard.centerX, cardY + cardH - 122f, 0.56f, GameUiPalette.ACCENT_PRIMARY,
+            modalCard.centerX, AboutModalLayout.appNameCenterY, ModalTypography.ABOUT_APP_NAME,
+            GameUiPalette.ACCENT_PRIMARY,
         )
         GameUiPrimitives.drawCenteredText(
             batch, font, layout, "v${buildInfo.versionName} (${buildInfo.versionCode})  |  Happy Puppy Apps",
-            modalCard.centerX, cardY + cardH - 154f, 0.37f, GameUiPalette.TEXT_SECONDARY,
+            modalCard.centerX, AboutModalLayout.versionCenterY, ModalTypography.ABOUT_VERSION,
+            GameUiPalette.TEXT_SECONDARY,
         )
         GameUiPrimitives.drawCenteredText(
             batch, font, layout, "Calm 16-bit pocket garden",
-            modalCard.centerX, cardY + cardH - 182f, 0.39f, GameUiPalette.TEXT_PRIMARY,
+            modalCard.centerX, AboutModalLayout.taglineCenterY, ModalTypography.ABOUT_TAGLINE,
+            GameUiPalette.TEXT_PRIMARY,
         )
         val trustText = "Offline - Ad-free - No data collected"
-        val baseTrustScale = 0.36f
+        val baseTrustScale = ModalTypography.ABOUT_TRUST
         font.data.setScale(baseTrustScale)
         layout.setText(font, trustText)
-        val maxTrustW = cardW - 116f
+        val maxTrustW = trustPill.w - AboutModalLayout.TRUST_TEXT_INSET * 2f
         val trustScale = if (layout.width > maxTrustW && layout.width > 0f) {
             baseTrustScale * (maxTrustW / layout.width)
         } else {
@@ -1641,19 +1649,29 @@ class GardenHudAndModals(
         }
         GameUiPrimitives.drawCenteredText(
             batch, font, layout, trustText,
-            modalCard.centerX, cardY + 237f, trustScale, GameUiPalette.ACCENT_SUCCESS,
+            trustPill.centerX, ModalTypography.opticalCenterY(trustPill.centerY, trustScale), trustScale,
+            GameUiPalette.ACCENT_SUCCESS,
         )
         GameUiPrimitives.drawCenteredText(
             batch, font, layout, "Privacy Policy",
-            privacyBtnRect.centerX, privacyBtnRect.centerY, 0.44f, GameUiPalette.TEXT_PRIMARY,
+            privacyBtnRect.centerX,
+            ModalTypography.opticalCenterY(privacyBtnRect.centerY, ModalTypography.ABOUT_LINK_BUTTON),
+            ModalTypography.ABOUT_LINK_BUTTON,
+            GameUiPalette.TEXT_PRIMARY,
         )
         GameUiPrimitives.drawCenteredText(
             batch, font, layout, "Rate on Google Play",
-            rateBtnRect.centerX, rateBtnRect.centerY, 0.44f, GameUiPalette.ACCENT_WARN,
+            rateBtnRect.centerX,
+            ModalTypography.opticalCenterY(rateBtnRect.centerY, ModalTypography.ABOUT_LINK_BUTTON),
+            ModalTypography.ABOUT_LINK_BUTTON,
+            GameUiPalette.ACCENT_WARN,
         )
         GameUiPrimitives.drawCenteredText(
             batch, font, layout, "BACK",
-            closeSheetBtnRect.centerX, closeSheetBtnRect.centerY, 0.48f, GameUiPalette.BG_CANVAS,
+            closeSheetBtnRect.centerX,
+            ModalTypography.opticalCenterY(closeSheetBtnRect.centerY, ModalTypography.PRIMARY_BUTTON),
+            ModalTypography.PRIMARY_BUTTON,
+            GameUiPalette.BG_CANVAS,
         )
         batch.end()
     }
@@ -1682,11 +1700,14 @@ class GardenHudAndModals(
     ) {
         GameUiPrimitives.drawLeftText(
             batch, font, layout, label,
-            rect.x + 16f, rect.centerY, 0.44f, GameUiPalette.TEXT_PRIMARY,
+            rect.x + SettingsModalLayout.ROW_TEXT_INSET,
+            ModalTypography.opticalCenterY(rect.centerY, ModalTypography.ROW_LABEL), ModalTypography.ROW_LABEL,
+            GameUiPalette.TEXT_PRIMARY,
         )
         GameUiPrimitives.drawRightText(
             batch, font, layout, if (enabled) "ON" else "OFF",
-            rect.x + rect.w - 16f, rect.centerY, 0.44f,
+            rect.x + rect.w - SettingsModalLayout.ROW_TEXT_INSET,
+            ModalTypography.opticalCenterY(rect.centerY, ModalTypography.ROW_VALUE), ModalTypography.ROW_VALUE,
             if (enabled) GameUiPalette.ACCENT_SUCCESS else GameUiPalette.TEXT_SECONDARY,
         )
     }

@@ -1,18 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Planter box base (bottom) -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M33,70 C33,63 42,60 54,60 C66,60 75,63 75,70 L72,75 C66,78 42,78 36,75 Z" />
+        android:pathData="M34,58 L54,66 L74,58 V68 L54,76 L34,68 Z" />
+    <!-- Sunflower bloom (top-left) with cutout center -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M52,43 L56,43 L56,64 L52,64 Z" />
+        android:fillType="evenOdd"
+        android:pathData="M45,35 a9,9 0 1 0 0.01,0 Z M45,40.2 a3.8,3.8 0 1 1 -0.01,0 Z" />
+    <!-- Sunflower stem -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round"
+        android:pathData="M45,51 V59" />
+    <!-- Carrot body & leafy crown (right) -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M54,49 C44,49 37,42 37,34 C46,34 53,40 54,49 Z" />
+        android:pathData="M59,48 C63,46 68,48 67,53 L63,60 L58,58 C57,54 57,50 59,48 Z" />
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M54,47 C64,47 71,40 71,32 C62,32 55,38 54,47 Z" />
+        android:pathData="M62,46 C60,41 64,38 66,42 C68,39 72,41 69,46 Z" />
 </vector>

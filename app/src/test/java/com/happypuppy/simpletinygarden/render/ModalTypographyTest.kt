@@ -65,6 +65,12 @@ class ModalTypographyTest {
         return HitRect(rightX - w, centerY - h * 0.5f, w, h)
     }
 
+    private fun centeredIconAndTextBox(text: String, centerX: Float, centerY: Float, scale: Float): HitRect {
+        val w = ModalTypography.BUTTON_ICON_W + ModalTypography.BUTTON_ICON_GAP + textWidth(text, scale)
+        val h = cellHeight(scale)
+        return HitRect(centerX - w * 0.5f, centerY - h * 0.5f, w, h)
+    }
+
     private fun overlaps(a: HitRect, b: HitRect): Boolean =
         a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y
 
@@ -112,25 +118,25 @@ class ModalTypographyTest {
     @Test
     fun settingsTextFitsRowsAndNeverOverlaps() {
         val l = SettingsModalLayout
-        val inset = l.ROW_TEXT_INSET
         val rows = listOf(
-            Triple(l.soundRow, "Sound Effects", "OFF" to ModalTypography.ROW_VALUE),
-            Triple(l.musicRow, "Cozy Music", "OFF" to ModalTypography.ROW_VALUE),
-            Triple(l.hapticsRow, "Haptics", "OFF" to ModalTypography.ROW_VALUE),
-            Triple(l.reducedMotionRow, "Reduced Motion", "OFF" to ModalTypography.ROW_VALUE),
-            Triple(l.resetGardenRow, "Reset Garden", "CLEAR" to ModalTypography.ROW_TRAILING),
+            Triple(l.soundRow, "Sound Effects" to l.ROW_TEXT_INSET, "OFF" to ModalTypography.ROW_VALUE),
+            Triple(l.musicRow, "Cozy Music" to l.ROW_TEXT_INSET, "OFF" to ModalTypography.ROW_VALUE),
+            Triple(l.hapticsRow, "Haptics" to l.ROW_TEXT_INSET, "OFF" to ModalTypography.ROW_VALUE),
+            Triple(l.reducedMotionRow, "Reduced Motion" to l.ROW_TEXT_INSET, "OFF" to ModalTypography.ROW_VALUE),
+            Triple(l.resetGardenRow, "Reset Garden" to l.ROW_VALUE_INSET, "CLEAR" to ModalTypography.ROW_TRAILING),
             // Worst-case semver for the version suffix
-            Triple(l.aboutRow, "About Simple Tiny Garden", "v10.10.10" to ModalTypography.ROW_TRAILING),
+            Triple(l.aboutRow, "About Simple Tiny Garden" to l.ROW_TEXT_INSET, "v10.10.10" to ModalTypography.ROW_TRAILING),
         )
         val boxes = mutableListOf<Pair<String, HitRect>>()
-        for ((row, label, trailing) in rows) {
+        for ((row, labelPair, trailing) in rows) {
+            val (label, leftInset) = labelPair
             val (value, valueScale) = trailing
             val labelBox = leftBox(
-                label, row.x + inset, ModalTypography.opticalCenterY(row.centerY, ModalTypography.ROW_LABEL),
+                label, row.x + leftInset, ModalTypography.opticalCenterY(row.centerY, ModalTypography.ROW_LABEL),
                 ModalTypography.ROW_LABEL,
             )
             val valueBox = rightBox(
-                value, row.x + row.w - inset, ModalTypography.opticalCenterY(row.centerY, valueScale), valueScale,
+                value, row.x + row.w - l.ROW_VALUE_INSET, ModalTypography.opticalCenterY(row.centerY, valueScale), valueScale,
             )
             assertTrue("'$label' cell must fit row $row", inside(labelBox, row))
             assertTrue("'$value' cell must fit row $row", inside(valueBox, row))
@@ -156,6 +162,7 @@ class ModalTypographyTest {
             assertTrue("$name $box must sit inside card ${l.card} with padding", inside(box, l.card, 12f))
             boxes += name to box
         }
+        boxes += "close button" to l.closeButton
         assertTrue("DONE label $done must fit button ${l.doneButton}", inside(done, l.doneButton, 4f))
         boxes += "done button" to l.doneButton
 
@@ -194,14 +201,15 @@ class ModalTypographyTest {
             Triple(l.backButton, "BACK", ModalTypography.PRIMARY_BUTTON),
         )
         for ((rect, label, scale) in buttons) {
-            val box = centeredBox(label, rect.centerX, ModalTypography.opticalCenterY(rect.centerY, scale), scale)
-            assertTrue("'$label' $box must fit button $rect", inside(box, rect, 4f))
+            val box = centeredIconAndTextBox(label, rect.centerX, ModalTypography.opticalCenterY(rect.centerY, scale), scale)
+            assertTrue("'$label' + icon $box must fit button $rect", inside(box, rect, 4f))
         }
 
         assertNoOverlaps(
             "About",
             listOf(
                 "logo" to logo,
+                "close" to l.closeButton,
                 "name" to name,
                 "version" to version,
                 "tagline" to tagline,

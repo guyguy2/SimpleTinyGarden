@@ -67,14 +67,14 @@ object GardenLayout {
     // Status / inspection banner above the raised bed
     val statusBannerRect: HitRect = HitRect(x = 20f, y = 772f, w = WORLD_W - 40f, h = 44f)
 
-    // Top HUD bar (5 non-overlapping >= 48 touch targets)
+    // Top HUD bar (5 non-overlapping >= 48 touch targets with >= 8u gaps)
     const val HUD_BAR_Y: Float = 834f
     const val HUD_BAR_H: Float = 66f
-    val hudCoinRect: HitRect = HitRect(x = 14f, y = HUD_BAR_Y + 9f, w = 114f, h = 48f)
-    val hudShopRect: HitRect = HitRect(x = 134f, y = HUD_BAR_Y + 9f, w = 88f, h = 48f)
-    val hudCollectionRect: HitRect = HitRect(x = 228f, y = HUD_BAR_Y + 9f, w = 102f, h = 48f)
-    val hudMilestonesRect: HitRect = HitRect(x = 336f, y = HUD_BAR_Y + 9f, w = 104f, h = 48f)
-    val hudSettingsRect: HitRect = HitRect(x = 446f, y = HUD_BAR_Y + 9f, w = 80f, h = 48f)
+    val hudCoinRect: HitRect = HitRect(x = 10f, y = HUD_BAR_Y + 9f, w = 110f, h = 48f)
+    val hudShopRect: HitRect = HitRect(x = 128f, y = HUD_BAR_Y + 9f, w = 96f, h = 48f)
+    val hudCollectionRect: HitRect = HitRect(x = 232f, y = HUD_BAR_Y + 9f, w = 90f, h = 48f)
+    val hudMilestonesRect: HitRect = HitRect(x = 330f, y = HUD_BAR_Y + 9f, w = 136f, h = 48f)
+    val hudSettingsRect: HitRect = HitRect(x = 474f, y = HUD_BAR_Y + 9f, w = 56f, h = 48f)
 
     // Quick Action Row (unlocked WATER ALL / HARVEST ALL buttons)
     val waterAllBtnRect: HitRect = HitRect(x = 20f, y = 196f, w = 244f, h = 48f)
@@ -131,18 +131,52 @@ object ModalTypography {
      * `10 * scale` world units below the requested center (measured on Pixel 10). Shifting the cell
      * up by that amount optically centers the label in its row or button.
      */
+    const val BUTTON_ICON_W: Float = 20f
+    const val BUTTON_ICON_GAP: Float = 9f
+
     const val CAP_OPTICAL_OFFSET: Float = 10f
 
     fun opticalCenterY(centerY: Float, scale: Float): Float = centerY + CAP_OPTICAL_OFFSET * scale
 }
 
+/** Ready modal geometry shared between renderer and icon control registry. */
+object ReadyModalLayout {
+    private const val CARD_W: Float = 436f
+    private const val CARD_H: Float = 384f
+    val card: HitRect = HitRect(
+        x = (GardenLayout.WORLD_W - CARD_W) * 0.5f,
+        y = (GardenLayout.WORLD_H - CARD_H) * 0.5f,
+        w = CARD_W,
+        h = CARD_H,
+    )
+    val tendButton: HitRect = HitRect(card.x + 28f, card.y + 96f, CARD_W - 56f, 56f)
+    val settingsButton: HitRect = HitRect(card.x + 28f, card.y + 26f, CARD_W - 56f, 52f)
+}
+
+/** Paused modal geometry shared between renderer and icon control registry. */
+object PausedModalLayout {
+    private const val CARD_W: Float = 400f
+    private const val CARD_H: Float = 310f
+    val card: HitRect = HitRect(
+        x = (GardenLayout.WORLD_W - CARD_W) * 0.5f,
+        y = (GardenLayout.WORLD_H - CARD_H) * 0.5f,
+        w = CARD_W,
+        h = CARD_H,
+    )
+    val resumeButton: HitRect = HitRect(card.x + 28f, card.y + 166f, CARD_W - 56f, 54f)
+    val settingsButton: HitRect = HitRect(card.x + 28f, card.y + 96f, CARD_W - 56f, 52f)
+    val aboutButton: HitRect = HitRect(card.x + 28f, card.y + 26f, CARD_W - 56f, 52f)
+}
+
 /** Settings modal geometry (Y-up world units), sized for [ModalTypography]. */
 object SettingsModalLayout {
-    const val ROW_TEXT_INSET: Float = 16f
-    private const val CARD_W: Float = 468f
-    private const val CARD_H: Float = 596f
+    const val ROW_ICON_OFFSET: Float = 26f
+    const val ROW_TEXT_INSET: Float = 48f
+    const val ROW_VALUE_INSET: Float = 16f
+    private const val CARD_W: Float = 496f
+    private const val CARD_H: Float = 612f
     private const val ROW_H: Float = 52f
-    private const val PAD: Float = 24f
+    private const val PAD: Float = 20f
 
     val card: HitRect = HitRect(
         x = (GardenLayout.WORLD_W - CARD_W) * 0.5f,
@@ -154,28 +188,29 @@ object SettingsModalLayout {
     private val rowX: Float = card.x + PAD
     private val rowW: Float = card.w - PAD * 2f
 
-    val titleCenterY: Float = top - 44f
-    val audioHeaderCenterY: Float = top - 84f
-    val accessibilityHeaderCenterY: Float = top - 298f
+    val closeButton: HitRect = HitRect(card.x + card.w - 60f, top - 60f, 48f, 48f)
+    val titleCenterY: Float = closeButton.centerY
+    val audioHeaderCenterY: Float = top - 90f
+    val accessibilityHeaderCenterY: Float = top - 306f
     val headerX: Float = rowX + 4f
 
-    val soundRow: HitRect = HitRect(rowX, top - 156f, rowW, ROW_H)
-    val musicRow: HitRect = HitRect(rowX, top - 216f, rowW, ROW_H)
-    val hapticsRow: HitRect = HitRect(rowX, top - 276f, rowW, ROW_H)
-    val reducedMotionRow: HitRect = HitRect(rowX, top - 370f, rowW, ROW_H)
-    val resetGardenRow: HitRect = HitRect(rowX, top - 436f, rowW, ROW_H)
-    val aboutRow: HitRect = HitRect(rowX, top - 496f, rowW, ROW_H)
+    val soundRow: HitRect = HitRect(rowX, top - 162f, rowW, ROW_H)
+    val musicRow: HitRect = HitRect(rowX, top - 222f, rowW, ROW_H)
+    val hapticsRow: HitRect = HitRect(rowX, top - 282f, rowW, ROW_H)
+    val reducedMotionRow: HitRect = HitRect(rowX, top - 378f, rowW, ROW_H)
+    val resetGardenRow: HitRect = HitRect(rowX, top - 444f, rowW, ROW_H)
+    val aboutRow: HitRect = HitRect(rowX, top - 504f, rowW, ROW_H)
     val doneButton: HitRect = HitRect(rowX, card.y + 20f, rowW, 56f)
 
     val interactiveRects: List<HitRect> =
-        listOf(soundRow, musicRow, hapticsRow, reducedMotionRow, resetGardenRow, aboutRow, doneButton)
+        listOf(closeButton, soundRow, musicRow, hapticsRow, reducedMotionRow, resetGardenRow, aboutRow, doneButton)
 }
 
 /** About modal geometry (Y-up world units), sized for [ModalTypography]. */
 object AboutModalLayout {
-    private const val CARD_W: Float = 468f
-    private const val CARD_H: Float = 494f
-    private const val PAD: Float = 28f
+    private const val CARD_W: Float = 484f
+    private const val CARD_H: Float = 508f
+    private const val PAD: Float = 24f
 
     val card: HitRect = HitRect(
         x = (GardenLayout.WORLD_W - CARD_W) * 0.5f,
@@ -188,17 +223,18 @@ object AboutModalLayout {
     private val btnW: Float = card.w - PAD * 2f
 
     const val LOGO_H: Float = 74f
-    val logoBottomY: Float = top - 98f
-    val appNameCenterY: Float = top - 126f
-    val versionCenterY: Float = top - 162f
-    val taglineCenterY: Float = top - 194f
+    val closeButton: HitRect = HitRect(card.x + card.w - 60f, top - 60f, 48f, 48f)
+    val logoBottomY: Float = top - 102f
+    val appNameCenterY: Float = top - 130f
+    val versionCenterY: Float = top - 166f
+    val taglineCenterY: Float = top - 198f
 
-    val trustPill: HitRect = HitRect(btnX, top - 262f, btnW, 40f)
+    val trustPill: HitRect = HitRect(btnX, top - 266f, btnW, 40f)
     const val TRUST_TEXT_INSET: Float = 12f
 
-    val privacyButton: HitRect = HitRect(btnX, top - 332f, btnW, 52f)
-    val rateButton: HitRect = HitRect(btnX, top - 392f, btnW, 52f)
+    val privacyButton: HitRect = HitRect(btnX, top - 336f, btnW, 52f)
+    val rateButton: HitRect = HitRect(btnX, top - 396f, btnW, 52f)
     val backButton: HitRect = HitRect(btnX, card.y + 24f, btnW, 56f)
 
-    val interactiveRects: List<HitRect> = listOf(privacyButton, rateButton, backButton)
+    val interactiveRects: List<HitRect> = listOf(closeButton, privacyButton, rateButton, backButton)
 }

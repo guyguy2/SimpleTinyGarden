@@ -1,6 +1,8 @@
 package com.happypuppy.simpletinygarden.render
 
+import com.happypuppy.simpletinygarden.domain.model.MilestoneCatalog
 import com.happypuppy.simpletinygarden.domain.model.PlantCatalog
+import com.happypuppy.simpletinygarden.domain.model.UpgradeType
 
 /**
  * Axis-aligned rectangle in Y-up virtual world coordinates (`0..540` x `0..960`).
@@ -32,21 +34,74 @@ data class HitRect(
 }
 
 /**
+ * Effective safe-area insets expressed in virtual world units (`540 x 960` canonical play area).
+ */
+data class SafeAreaInsets(
+    val left: Float = 0f,
+    val top: Float = 0f,
+    val right: Float = 0f,
+    val bottom: Float = 0f,
+)
+
+/**
+ * Safe-area-adjusted HUD, status banner, quick-action row, and bottom seed-bar geometry.
+ */
+data class GardenChromeLayout(
+    val hudBarY: Float,
+    val hudBarH: Float,
+    val hudCoinRect: HitRect,
+    val hudShopRect: HitRect,
+    val hudCollectionRect: HitRect,
+    val hudMilestonesRect: HitRect,
+    val hudSettingsRect: HitRect,
+    val statusBannerRect: HitRect,
+    val waterAllBtnRect: HitRect,
+    val harvestAllBtnRect: HitRect,
+    val seedPrevPageRect: HitRect,
+    val seedNextPageRect: HitRect,
+    val seedCardRects: List<HitRect>,
+    val seedBarBounds: HitRect,
+) {
+    val allInteractiveRects: List<HitRect>
+        get() = listOf(
+            hudCoinRect,
+            hudShopRect,
+            hudCollectionRect,
+            hudMilestonesRect,
+            hudSettingsRect,
+            waterAllBtnRect,
+            harvestAllBtnRect,
+            seedPrevPageRect,
+            seedNextPageRect,
+        ) + seedCardRects
+}
+
+/**
  * Pure-Kotlin layout geometry for portrait virtual world `540 x 960` (Y-up).
- * All interactive touch controls guarantee >= 48 virtual units and zero overlap.
+ * All interactive touch controls guarantee >= 64 virtual units (>= 48dp on 411dp phones)
+ * and zero overlap across default and safe-area-inset configurations.
  */
 object GardenLayout {
     const val WORLD_W: Float = 540f
     const val WORLD_H: Float = 960f
 
-    const val PLOT_SIZE: Float = 144f
-    const val PLOT_GAP: Float = 14f
-    const val BED_PAD: Float = 18f
+    /** 64u maps to 48.8dp on a 411.4dp wide phone (Pixel 10), exceeding the 48dp touch floor. */
+    const val MIN_TOUCH_TARGET_WORLD: Float = 64f
+    const val PIXEL_10_WIDTH_DP: Float = 411.4f
+    const val MIN_TOUCH_TARGET_DP: Float = 48f
 
-    const val GRID_SPAN: Float = PLOT_SIZE * 3f + PLOT_GAP * 2f // 460
-    const val GRID_LEFT: Float = (WORLD_W - GRID_SPAN) * 0.5f   // 40
-    const val GRID_BOTTOM: Float = 272f
-    const val GRID_TOP: Float = GRID_BOTTOM + GRID_SPAN         // 732
+    const val MAX_HORIZONTAL_SAFE_INSET: Float = 40f
+    const val MAX_TOP_SAFE_INSET: Float = 70f
+    const val MAX_BOTTOM_SAFE_INSET: Float = 48f
+
+    const val PLOT_SIZE: Float = 136f
+    const val PLOT_GAP: Float = 12f
+    const val BED_PAD: Float = 14f
+
+    const val GRID_SPAN: Float = PLOT_SIZE * 3f + PLOT_GAP * 2f // 432
+    const val GRID_LEFT: Float = (WORLD_W - GRID_SPAN) * 0.5f   // 54
+    const val GRID_BOTTOM: Float = 302f
+    const val GRID_TOP: Float = GRID_BOTTOM + GRID_SPAN         // 734
 
     val bedBounds: HitRect = HitRect(
         x = GRID_LEFT - BED_PAD,
@@ -64,48 +119,162 @@ object GardenLayout {
         HitRect(x = x, y = y, w = PLOT_SIZE, h = PLOT_SIZE)
     }
 
-    // Status / inspection banner above the raised bed
-    val statusBannerRect: HitRect = HitRect(x = 20f, y = 772f, w = WORLD_W - 40f, h = 44f)
-
-    // Top HUD bar (5 non-overlapping >= 48 touch targets with >= 8u gaps)
-    const val HUD_BAR_Y: Float = 834f
-    const val HUD_BAR_H: Float = 66f
-    val hudCoinRect: HitRect = HitRect(x = 10f, y = HUD_BAR_Y + 9f, w = 110f, h = 48f)
-    val hudShopRect: HitRect = HitRect(x = 128f, y = HUD_BAR_Y + 9f, w = 96f, h = 48f)
-    val hudCollectionRect: HitRect = HitRect(x = 232f, y = HUD_BAR_Y + 9f, w = 90f, h = 48f)
-    val hudMilestonesRect: HitRect = HitRect(x = 330f, y = HUD_BAR_Y + 9f, w = 136f, h = 48f)
-    val hudSettingsRect: HitRect = HitRect(x = 474f, y = HUD_BAR_Y + 9f, w = 56f, h = 48f)
-
-    // Quick Action Row (unlocked WATER ALL / HARVEST ALL buttons)
-    val waterAllBtnRect: HitRect = HitRect(x = 20f, y = 196f, w = 244f, h = 48f)
-    val harvestAllBtnRect: HitRect = HitRect(x = 276f, y = 196f, w = 244f, h = 48f)
-
-    // Bottom Paged Quick Seed Bar: 2 pager arrows + 4 cards per page (8 crops across 2 pages)
     const val SEEDS_PER_PAGE: Int = 4
+    const val HUD_BAR_Y: Float = 824f
+    const val HUD_BAR_H: Float = 80f
     const val SEED_BAR_Y: Float = 34f
     const val SEED_CARD_H: Float = 122f
-    const val SEED_CARD_W: Float = 96f
-    const val SEED_CARD_GAP: Float = 8f
-    private const val SEED_CARDS_LEFT: Float = 66f
 
-    val seedPrevPageRect: HitRect = HitRect(x = 12f, y = SEED_BAR_Y, w = 48f, h = SEED_CARD_H)
-    val seedNextPageRect: HitRect = HitRect(x = 480f, y = SEED_BAR_Y, w = 48f, h = SEED_CARD_H)
+    private const val HUD_BTN_H: Float = 64f
+    private const val HUD_BTN_PAD_Y: Float = 8f
+    private const val HUD_GAP: Float = 8f
+    private const val SEED_BAR_PAD_BOTTOM: Float = 10f
+    private const val SEED_BAR_TOTAL_H: Float = SEED_CARD_H + 38f
+    private const val SEED_PAGER_W: Float = 64f
+    private const val SEED_GAP: Float = 8f
+    private const val QUICK_ACTION_H: Float = 64f
+    private const val QUICK_ACTION_GAP: Float = 12f
+    private const val STATUS_BANNER_H: Float = 44f
 
-    val seedCardRects: List<HitRect> = List(SEEDS_PER_PAGE) { idx ->
-        HitRect(
-            x = SEED_CARDS_LEFT + idx * (SEED_CARD_W + SEED_CARD_GAP),
-            y = SEED_BAR_Y,
-            w = SEED_CARD_W,
-            h = SEED_CARD_H,
+    /**
+     * Converts raw pixel insets and the current [ExtendViewport] visible world bounds into
+     * canonical safe-area insets relative to the `0..540 x 0..960` interactive play area.
+     */
+    fun computeSafeAreaInsetsFromPixels(
+        screenWidthPx: Int,
+        screenHeightPx: Int,
+        visibleLeftX: Float,
+        visibleBottomY: Float,
+        worldW: Float,
+        worldH: Float,
+        leftPx: Int,
+        topPx: Int,
+        rightPx: Int,
+        bottomPx: Int,
+    ): SafeAreaInsets {
+        if (screenWidthPx <= 0 || screenHeightPx <= 0) return SafeAreaInsets()
+        val pxToWorldX = worldW / screenWidthPx.toFloat()
+        val pxToWorldY = worldH / screenHeightPx.toFloat()
+        val safeLeftWorld = visibleLeftX + leftPx.coerceAtLeast(0) * pxToWorldX
+        val safeRightWorld = visibleLeftX + worldW - rightPx.coerceAtLeast(0) * pxToWorldX
+        val safeBottomWorld = visibleBottomY + bottomPx.coerceAtLeast(0) * pxToWorldY
+        val safeTopWorld = visibleBottomY + worldH - topPx.coerceAtLeast(0) * pxToWorldY
+
+        return SafeAreaInsets(
+            left = safeLeftWorld.coerceIn(0f, MAX_HORIZONTAL_SAFE_INSET),
+            top = (WORLD_H - safeTopWorld).coerceIn(0f, MAX_TOP_SAFE_INSET),
+            right = (WORLD_W - safeRightWorld).coerceIn(0f, MAX_HORIZONTAL_SAFE_INSET),
+            bottom = safeBottomWorld.coerceIn(0f, MAX_BOTTOM_SAFE_INSET),
         )
     }
 
-    val seedBarBounds: HitRect = HitRect(
-        x = 6f,
-        y = SEED_BAR_Y - 10f,
-        w = WORLD_W - 12f,
-        h = SEED_CARD_H + 38f,
-    )
+    /**
+     * Computes safe-area-adjusted HUD, status banner, quick actions, and bottom seed bar
+     * rectangles while guaranteeing >= 64u touch targets, >= 8u sibling gaps, and zero overlap
+     * with the raised garden bed.
+     */
+    fun computeSafeChrome(insets: SafeAreaInsets = SafeAreaInsets()): GardenChromeLayout {
+        val clampedLeft = insets.left.coerceIn(0f, MAX_HORIZONTAL_SAFE_INSET)
+        val clampedRight = insets.right.coerceIn(0f, MAX_HORIZONTAL_SAFE_INSET)
+        val clampedTop = insets.top.coerceIn(0f, MAX_TOP_SAFE_INSET)
+        val clampedBottom = insets.bottom.coerceIn(0f, MAX_BOTTOM_SAFE_INSET)
+
+        val hudLeft = maxOf(8f, clampedLeft)
+        val hudRight = WORLD_W - maxOf(8f, clampedRight)
+        val hudUsableW = hudRight - hudLeft
+        val hudBarY = minOf(HUD_BAR_Y, WORLD_H - clampedTop - HUD_BAR_H)
+        val hudBtnY = hudBarY + HUD_BTN_PAD_Y
+
+        val settingsW = MIN_TOUCH_TARGET_WORLD
+        val remW = hudUsableW - settingsW - HUD_GAP * 4f
+        val baseCoin = 92f
+        val baseShop = 80f
+        val baseCollection = 74f
+        val baseMilestones = 102f
+        val extraW = (remW - (baseCoin + baseShop + baseCollection + baseMilestones)).coerceAtLeast(0f)
+
+        val coinW = baseCoin + extraW * 0.22f
+        val shopW = baseShop + extraW * 0.20f
+        val collectionW = baseCollection + extraW * 0.18f
+        val milestonesW = remW - coinW - shopW - collectionW
+
+        var cursorX = hudLeft
+        val coinRect = HitRect(cursorX, hudBtnY, coinW, HUD_BTN_H)
+        cursorX += coinW + HUD_GAP
+        val shopRect = HitRect(cursorX, hudBtnY, shopW, HUD_BTN_H)
+        cursorX += shopW + HUD_GAP
+        val collectionRect = HitRect(cursorX, hudBtnY, collectionW, HUD_BTN_H)
+        cursorX += collectionW + HUD_GAP
+        val milestonesRect = HitRect(cursorX, hudBtnY, milestonesW, HUD_BTN_H)
+        cursorX += milestonesW + HUD_GAP
+        val settingsRect = HitRect(cursorX, hudBtnY, settingsW, HUD_BTN_H)
+
+        val bannerLeft = maxOf(20f, clampedLeft)
+        val bannerRight = WORLD_W - maxOf(20f, clampedRight)
+        val bannerY = minOf(764f, hudBarY - 12f - STATUS_BANNER_H)
+        val statusRect = HitRect(bannerLeft, bannerY, bannerRight - bannerLeft, STATUS_BANNER_H)
+
+        val seedBarBottomY = maxOf(24f, clampedBottom)
+        val seedBarLeft = maxOf(6f, clampedLeft)
+        val seedBarRight = WORLD_W - maxOf(6f, clampedRight)
+        val seedInnerLeft = seedBarLeft + 4f
+        val seedInnerRight = seedBarRight - 4f
+        val seedUsableW = seedInnerRight - seedInnerLeft
+        val seedCardY = seedBarBottomY + SEED_BAR_PAD_BOTTOM
+        val seedCardW = (seedUsableW - SEED_PAGER_W * 2f - SEED_GAP * 5f) / SEEDS_PER_PAGE.toFloat()
+
+        val prevRect = HitRect(seedInnerLeft, seedCardY, SEED_PAGER_W, SEED_CARD_H)
+        val cardsStart = seedInnerLeft + SEED_PAGER_W + SEED_GAP
+        val cardRects = List(SEEDS_PER_PAGE) { idx ->
+            HitRect(
+                x = cardsStart + idx * (seedCardW + SEED_GAP),
+                y = seedCardY,
+                w = seedCardW,
+                h = SEED_CARD_H,
+            )
+        }
+        val nextRect = HitRect(seedInnerRight - SEED_PAGER_W, seedCardY, SEED_PAGER_W, SEED_CARD_H)
+        val barBounds = HitRect(seedBarLeft, seedBarBottomY, seedBarRight - seedBarLeft, SEED_BAR_TOTAL_H)
+
+        val qaLeft = maxOf(20f, clampedLeft)
+        val qaRight = WORLD_W - maxOf(20f, clampedRight)
+        val qaW = (qaRight - qaLeft - QUICK_ACTION_GAP) * 0.5f
+        val qaY = maxOf(200f, seedBarBottomY + SEED_BAR_TOTAL_H + 8f)
+        val waterRect = HitRect(qaLeft, qaY, qaW, QUICK_ACTION_H)
+        val harvestRect = HitRect(qaLeft + qaW + QUICK_ACTION_GAP, qaY, qaW, QUICK_ACTION_H)
+
+        return GardenChromeLayout(
+            hudBarY = hudBarY,
+            hudBarH = HUD_BAR_H,
+            hudCoinRect = coinRect,
+            hudShopRect = shopRect,
+            hudCollectionRect = collectionRect,
+            hudMilestonesRect = milestonesRect,
+            hudSettingsRect = settingsRect,
+            statusBannerRect = statusRect,
+            waterAllBtnRect = waterRect,
+            harvestAllBtnRect = harvestRect,
+            seedPrevPageRect = prevRect,
+            seedNextPageRect = nextRect,
+            seedCardRects = cardRects,
+            seedBarBounds = barBounds,
+        )
+    }
+
+    val defaultChrome: GardenChromeLayout = computeSafeChrome(SafeAreaInsets())
+
+    val statusBannerRect: HitRect = defaultChrome.statusBannerRect
+    val hudCoinRect: HitRect = defaultChrome.hudCoinRect
+    val hudShopRect: HitRect = defaultChrome.hudShopRect
+    val hudCollectionRect: HitRect = defaultChrome.hudCollectionRect
+    val hudMilestonesRect: HitRect = defaultChrome.hudMilestonesRect
+    val hudSettingsRect: HitRect = defaultChrome.hudSettingsRect
+    val waterAllBtnRect: HitRect = defaultChrome.waterAllBtnRect
+    val harvestAllBtnRect: HitRect = defaultChrome.harvestAllBtnRect
+    val seedPrevPageRect: HitRect = defaultChrome.seedPrevPageRect
+    val seedNextPageRect: HitRect = defaultChrome.seedNextPageRect
+    val seedCardRects: List<HitRect> = defaultChrome.seedCardRects
+    val seedBarBounds: HitRect = defaultChrome.seedBarBounds
 }
 
 /**
@@ -139,43 +308,46 @@ object ModalTypography {
     fun opticalCenterY(centerY: Float, scale: Float): Float = centerY + CAP_OPTICAL_OFFSET * scale
 }
 
-/** Ready modal geometry shared between renderer and icon control registry. */
+/** Ready modal geometry shared between renderer, input dispatch, and layout tests. */
 object ReadyModalLayout {
     private const val CARD_W: Float = 436f
-    private const val CARD_H: Float = 384f
+    private const val CARD_H: Float = 408f
     val card: HitRect = HitRect(
         x = (GardenLayout.WORLD_W - CARD_W) * 0.5f,
         y = (GardenLayout.WORLD_H - CARD_H) * 0.5f,
         w = CARD_W,
         h = CARD_H,
     )
-    val tendButton: HitRect = HitRect(card.x + 28f, card.y + 96f, CARD_W - 56f, 56f)
-    val settingsButton: HitRect = HitRect(card.x + 28f, card.y + 26f, CARD_W - 56f, 52f)
+    val infoPanel: HitRect = HitRect(card.x + 28f, card.y + 180f, CARD_W - 56f, 76f)
+    val tendButton: HitRect = HitRect(card.x + 28f, card.y + 100f, CARD_W - 56f, 64f)
+    val settingsButton: HitRect = HitRect(card.x + 28f, card.y + 24f, CARD_W - 56f, 64f)
+    val interactiveRects: List<HitRect> = listOf(tendButton, settingsButton)
 }
 
-/** Paused modal geometry shared between renderer and icon control registry. */
+/** Paused modal geometry shared between renderer, input dispatch, and layout tests. */
 object PausedModalLayout {
     private const val CARD_W: Float = 400f
-    private const val CARD_H: Float = 310f
+    private const val CARD_H: Float = 352f
     val card: HitRect = HitRect(
         x = (GardenLayout.WORLD_W - CARD_W) * 0.5f,
         y = (GardenLayout.WORLD_H - CARD_H) * 0.5f,
         w = CARD_W,
         h = CARD_H,
     )
-    val resumeButton: HitRect = HitRect(card.x + 28f, card.y + 166f, CARD_W - 56f, 54f)
-    val settingsButton: HitRect = HitRect(card.x + 28f, card.y + 96f, CARD_W - 56f, 52f)
-    val aboutButton: HitRect = HitRect(card.x + 28f, card.y + 26f, CARD_W - 56f, 52f)
+    val resumeButton: HitRect = HitRect(card.x + 28f, card.y + 172f, CARD_W - 56f, 64f)
+    val settingsButton: HitRect = HitRect(card.x + 28f, card.y + 98f, CARD_W - 56f, 64f)
+    val aboutButton: HitRect = HitRect(card.x + 28f, card.y + 24f, CARD_W - 56f, 64f)
+    val interactiveRects: List<HitRect> = listOf(resumeButton, settingsButton, aboutButton)
 }
 
-/** Settings modal geometry (Y-up world units), sized for [ModalTypography]. */
+/** Settings modal geometry (Y-up world units), sized for [ModalTypography] and >= 64u targets. */
 object SettingsModalLayout {
     const val ROW_ICON_OFFSET: Float = 26f
     const val ROW_TEXT_INSET: Float = 48f
     const val ROW_VALUE_INSET: Float = 16f
     private const val CARD_W: Float = 496f
-    private const val CARD_H: Float = 612f
-    private const val ROW_H: Float = 52f
+    private const val CARD_H: Float = 670f
+    private const val ROW_H: Float = 64f
     private const val PAD: Float = 20f
 
     val card: HitRect = HitRect(
@@ -188,28 +360,49 @@ object SettingsModalLayout {
     private val rowX: Float = card.x + PAD
     private val rowW: Float = card.w - PAD * 2f
 
-    val closeButton: HitRect = HitRect(card.x + card.w - 60f, top - 60f, 48f, 48f)
+    val closeButton: HitRect = HitRect(card.x + card.w - PAD - 64f, top - 76f, 64f, 64f)
     val titleCenterY: Float = closeButton.centerY
-    val audioHeaderCenterY: Float = top - 90f
-    val accessibilityHeaderCenterY: Float = top - 306f
+    val audioHeaderCenterY: Float = top - 96f
+    val accessibilityHeaderCenterY: Float = top - 344f
     val headerX: Float = rowX + 4f
 
-    val soundRow: HitRect = HitRect(rowX, top - 162f, rowW, ROW_H)
-    val musicRow: HitRect = HitRect(rowX, top - 222f, rowW, ROW_H)
-    val hapticsRow: HitRect = HitRect(rowX, top - 282f, rowW, ROW_H)
-    val reducedMotionRow: HitRect = HitRect(rowX, top - 378f, rowW, ROW_H)
-    val resetGardenRow: HitRect = HitRect(rowX, top - 444f, rowW, ROW_H)
-    val aboutRow: HitRect = HitRect(rowX, top - 504f, rowW, ROW_H)
-    val doneButton: HitRect = HitRect(rowX, card.y + 20f, rowW, 56f)
+    val soundRow: HitRect = HitRect(rowX, top - 178f, rowW, ROW_H)
+    val musicRow: HitRect = HitRect(rowX, top - 250f, rowW, ROW_H)
+    val hapticsRow: HitRect = HitRect(rowX, top - 322f, rowW, ROW_H)
+    val reducedMotionRow: HitRect = HitRect(rowX, top - 426f, rowW, ROW_H)
+    val resetGardenRow: HitRect = HitRect(rowX, top - 498f, rowW, ROW_H)
+    val aboutRow: HitRect = HitRect(rowX, top - 570f, rowW, ROW_H)
+    val doneButton: HitRect = HitRect(rowX, card.y + 20f, rowW, 64f)
 
     val interactiveRects: List<HitRect> =
         listOf(closeButton, soundRow, musicRow, hapticsRow, reducedMotionRow, resetGardenRow, aboutRow, doneButton)
 }
 
-/** About modal geometry (Y-up world units), sized for [ModalTypography]. */
+/**
+ * Confirm Reset modal geometry, positioned vertically clear of [SettingsModalLayout.resetGardenRow]
+ * so a rapid double-tap on Reset Garden can never trigger confirmation.
+ */
+object ConfirmResetModalLayout {
+    private const val CARD_W: Float = 436f
+    private const val CARD_H: Float = 280f
+    private const val BTN_H: Float = 64f
+    private val halfW: Float = (CARD_W - 60f) * 0.5f
+
+    val card: HitRect = HitRect(
+        x = (GardenLayout.WORLD_W - CARD_W) * 0.5f,
+        y = 404f,
+        w = CARD_W,
+        h = CARD_H,
+    )
+    val cancelButton: HitRect = HitRect(card.x + 24f, card.y + 24f, halfW, BTN_H)
+    val confirmButton: HitRect = HitRect(card.x + 36f + halfW, card.y + 24f, halfW, BTN_H)
+    val interactiveRects: List<HitRect> = listOf(cancelButton, confirmButton)
+}
+
+/** About modal geometry (Y-up world units), sized for [ModalTypography] and >= 64u targets. */
 object AboutModalLayout {
     private const val CARD_W: Float = 484f
-    private const val CARD_H: Float = 508f
+    private const val CARD_H: Float = 524f
     private const val PAD: Float = 24f
 
     val card: HitRect = HitRect(
@@ -223,7 +416,7 @@ object AboutModalLayout {
     private val btnW: Float = card.w - PAD * 2f
 
     const val LOGO_H: Float = 74f
-    val closeButton: HitRect = HitRect(card.x + card.w - 60f, top - 60f, 48f, 48f)
+    val closeButton: HitRect = HitRect(card.x + card.w - PAD - 64f, top - 76f, 64f, 64f)
     val logoBottomY: Float = top - 102f
     val appNameCenterY: Float = top - 130f
     val versionCenterY: Float = top - 166f
@@ -232,9 +425,126 @@ object AboutModalLayout {
     val trustPill: HitRect = HitRect(btnX, top - 266f, btnW, 40f)
     const val TRUST_TEXT_INSET: Float = 12f
 
-    val privacyButton: HitRect = HitRect(btnX, top - 336f, btnW, 52f)
-    val rateButton: HitRect = HitRect(btnX, top - 396f, btnW, 52f)
-    val backButton: HitRect = HitRect(btnX, card.y + 24f, btnW, 56f)
+    val privacyButton: HitRect = HitRect(btnX, top - 344f, btnW, 64f)
+    val rateButton: HitRect = HitRect(btnX, top - 418f, btnW, 64f)
+    val backButton: HitRect = HitRect(btnX, card.y + 24f, btnW, 64f)
 
     val interactiveRects: List<HitRect> = listOf(closeButton, privacyButton, rateButton, backButton)
+}
+
+/** Shop modal geometry shared between renderer, input dispatch, and layout tests. */
+object ShopModalLayout {
+    private const val CARD_W: Float = 480f
+    private const val CARD_H: Float = 700f
+    private const val BTN_H: Float = 64f
+    private const val ROW_PAD_X: Float = 20f
+
+    val card: HitRect = HitRect(
+        x = (GardenLayout.WORLD_W - CARD_W) * 0.5f,
+        y = (GardenLayout.WORLD_H - CARD_H) * 0.5f,
+        w = CARD_W,
+        h = CARD_H,
+    )
+    private val top: Float = card.y + card.h
+    private val tabW: Float = (CARD_W - 60f) * 0.5f
+    private val tabY: Float = top - 118f
+    private val rowX: Float = card.x + ROW_PAD_X
+    private val rowW: Float = CARD_W - ROW_PAD_X * 2f
+    private val firstRowTop: Float = top - 130f
+
+    val closeButton: HitRect = HitRect(card.x + 24f, card.y + 20f, CARD_W - 48f, BTN_H)
+    val tabSeeds: HitRect = HitRect(card.x + 24f, tabY, tabW, BTN_H)
+    val tabUpgrades: HitRect = HitRect(card.x + 36f + tabW, tabY, tabW, BTN_H)
+
+    const val SEED_ROW_H: Float = 88f
+    const val SEED_ROW_GAP: Float = 10f
+    val seedRowRects: List<HitRect> = List(GardenLayout.SEEDS_PER_PAGE) { slot ->
+        val rowY = firstRowTop - (slot + 1) * SEED_ROW_H - slot * SEED_ROW_GAP
+        HitRect(rowX, rowY, rowW, SEED_ROW_H)
+    }
+    val seedActionButtons: List<HitRect> = seedRowRects.map { row ->
+        val btnW = 116f
+        HitRect(row.x + row.w - btnW - 12f, row.y + (row.h - BTN_H) * 0.5f, btnW, BTN_H)
+    }
+    val prevPageButton: HitRect = HitRect(card.x + 24f, card.y + 96f, 132f, BTN_H)
+    val nextPageButton: HitRect = HitRect(card.x + CARD_W - 24f - 132f, card.y + 96f, 132f, BTN_H)
+
+    const val UPGRADE_ROW_H: Float = 104f
+    const val UPGRADE_ROW_GAP: Float = 12f
+    val upgradeRowRects: List<HitRect> = List(UpgradeType.entries.size) { i ->
+        val rowY = firstRowTop - (i + 1) * UPGRADE_ROW_H - i * UPGRADE_ROW_GAP
+        HitRect(rowX, rowY, rowW, UPGRADE_ROW_H)
+    }
+    val upgradeActionButtons: List<HitRect> = upgradeRowRects.map { row ->
+        val btnW = 118f
+        HitRect(row.x + row.w - btnW - 12f, row.y + (row.h - BTN_H) * 0.5f, btnW, BTN_H)
+    }
+
+    val seedTabInteractiveRects: List<HitRect> =
+        listOf(tabSeeds, tabUpgrades, prevPageButton, nextPageButton, closeButton) + seedActionButtons
+
+    val upgradeTabInteractiveRects: List<HitRect> =
+        listOf(tabSeeds, tabUpgrades, closeButton) + upgradeActionButtons
+}
+
+/** Collection modal geometry shared between renderer, input dispatch, and layout tests. */
+object CollectionModalLayout {
+    private const val CARD_W: Float = 486f
+    private const val CARD_H: Float = 648f
+    private const val COL_W: Float = 216f
+    private const val COL_GAP: Float = 14f
+    private const val CELL_H: Float = 104f
+    private const val ROW_GAP: Float = 10f
+
+    val card: HitRect = HitRect(
+        x = (GardenLayout.WORLD_W - CARD_W) * 0.5f,
+        y = (GardenLayout.WORLD_H - CARD_H) * 0.5f,
+        w = CARD_W,
+        h = CARD_H,
+    )
+    private val gridLeft: Float = card.x + (CARD_W - (COL_W * 2f + COL_GAP)) * 0.5f
+    private val gridTop: Float = card.y + CARD_H - 92f
+
+    val cellRects: List<HitRect> = List(PlantCatalog.plants.size) { i ->
+        val row = i / 2
+        val col = i % 2
+        HitRect(
+            x = gridLeft + col * (COL_W + COL_GAP),
+            y = gridTop - (row + 1) * CELL_H - row * ROW_GAP,
+            w = COL_W,
+            h = CELL_H,
+        )
+    }
+    val closeButton: HitRect = HitRect(card.x + 24f, card.y + 20f, CARD_W - 48f, 64f)
+    val interactiveRects: List<HitRect> = listOf(closeButton)
+}
+
+/** Milestones / Garden Goals modal geometry shared between renderer, input dispatch, and layout tests. */
+object MilestonesModalLayout {
+    private const val CARD_W: Float = 480f
+    private const val CARD_H: Float = 700f
+    private const val ROW_H: Float = 74f
+    private const val ROW_GAP: Float = 10f
+    private const val BTN_H: Float = 64f
+
+    val card: HitRect = HitRect(
+        x = (GardenLayout.WORLD_W - CARD_W) * 0.5f,
+        y = (GardenLayout.WORLD_H - CARD_H) * 0.5f,
+        w = CARD_W,
+        h = CARD_H,
+    )
+    private val rowX: Float = card.x + 20f
+    private val rowW: Float = CARD_W - 40f
+    private val firstRowTop: Float = card.y + CARD_H - 92f
+
+    val rowRects: List<HitRect> = List(MilestoneCatalog.all.size) { i ->
+        val rowY = firstRowTop - (i + 1) * ROW_H - i * ROW_GAP
+        HitRect(rowX, rowY, rowW, ROW_H)
+    }
+    val actionButtons: List<HitRect> = rowRects.map { row ->
+        val btnW = 124f
+        HitRect(row.x + row.w - btnW - 10f, row.y + (row.h - BTN_H) * 0.5f, btnW, BTN_H)
+    }
+    val closeButton: HitRect = HitRect(card.x + 24f, card.y + 20f, CARD_W - 48f, BTN_H)
+    val interactiveRects: List<HitRect> = listOf(closeButton) + actionButtons
 }

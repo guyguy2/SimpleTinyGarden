@@ -19,6 +19,7 @@ import com.happypuppy.simpletinygarden.ui.AppBuildInfo
 class AndroidLauncher : AndroidApplication() {
     @Volatile
     private var firstFrameRendered: Boolean = false
+    private lateinit var game: SimpleTinyGardenGdxGame
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
@@ -33,15 +34,74 @@ class AndroidLauncher : AndroidApplication() {
             useCompass = false
             useImmersiveMode = true
         }
-        initialize(
-            SimpleTinyGardenGdxGame(
-                buildInfo = readBuildInfo(),
-                onRateApp = { openPlayStore() },
-                onOpenPrivacyPolicy = { openExternalUrl(SimpleTinyGardenGdxGame.PRIVACY_POLICY_URL) },
-                onFirstFrameRendered = { firstFrameRendered = true },
-            ),
-            config,
+        game = SimpleTinyGardenGdxGame(
+            buildInfo = readBuildInfo(),
+            onRateApp = { openPlayStore() },
+            onOpenPrivacyPolicy = { openExternalUrl(SimpleTinyGardenGdxGame.PRIVACY_POLICY_URL) },
+            onFirstFrameRendered = { firstFrameRendered = true },
         )
+        initialize(game, config)
+        installSafeAreaInsetsListener()
+    }
+
+    private fun installSafeAreaInsetsListener() {
+        val decorView = window.decorView
+        decorView.setOnApplyWindowInsetsListener { view, insets ->
+            forwardSafeAreaInsets(insets)
+            view.onApplyWindowInsets(insets)
+        }
+        decorView.rootWindowInsets?.let { forwardSafeAreaInsets(it) }
+        decorView.requestApplyInsets()
+    }
+
+    private fun forwardSafeAreaInsets(insets: WindowInsets) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val cutout = insets.getInsets(WindowInsets.Type.displayCutout())
+            val gestures = insets.getInsets(WindowInsets.Type.systemGestures())
+            val nav = insets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars())
+            val status = insets.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars())
+            game.updateSafeAreaInsetsPx(
+                leftPx = maxOf(cutout.left, gestures.left, nav.left),
+                topPx = maxOf(cutout.top, gestures.top, status.top),
+                rightPx = maxOf(cutout.right, gestures.right, nav.right),
+                bottomPx = maxOf(cutout.bottom, gestures.bottom, nav.bottom),
+            )
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val cutout = insets.displayCutout
+            val gestureLeft = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                @Suppress("DEPRECATION")
+                insets.systemGestureInsets.left
+            } else {
+                0
+            }
+            val gestureRight = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                @Suppress("DEPRECATION")
+                insets.systemGestureInsets.right
+            } else {
+                0
+            }
+            val gestureBottom = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                @Suppress("DEPRECATION")
+                insets.systemGestureInsets.bottom
+            } else {
+                0
+            }
+            @Suppress("DEPRECATION")
+            game.updateSafeAreaInsetsPx(
+                leftPx = maxOf(cutout?.safeInsetLeft ?: 0, gestureLeft, insets.systemWindowInsetLeft),
+                topPx = maxOf(cutout?.safeInsetTop ?: 0, insets.systemWindowInsetTop),
+                rightPx = maxOf(cutout?.safeInsetRight ?: 0, gestureRight, insets.systemWindowInsetRight),
+                bottomPx = maxOf(cutout?.safeInsetBottom ?: 0, gestureBottom, insets.systemWindowInsetBottom),
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            game.updateSafeAreaInsetsPx(
+                leftPx = insets.systemWindowInsetLeft,
+                topPx = insets.systemWindowInsetTop,
+                rightPx = insets.systemWindowInsetRight,
+                bottomPx = insets.systemWindowInsetBottom,
+            )
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

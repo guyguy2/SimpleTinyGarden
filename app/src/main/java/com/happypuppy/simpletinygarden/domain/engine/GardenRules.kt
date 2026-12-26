@@ -31,8 +31,13 @@ class GardenRules(
      * Free recovery activates only when the player cannot afford the cheapest seed and all 9 plots
      * are empty, preventing any permanent coin soft-lock.
      */
-    fun isFreeRecoveryActive(coins: Int, plots: List<GardenPlot>): Boolean =
-        coins < PlantCatalog.cheapestSeedCost && plots.all { it.isEmpty }
+    fun isFreeRecoveryActive(coins: Int, plots: List<GardenPlot>): Boolean {
+        if (coins >= PlantCatalog.cheapestSeedCost) return false
+        for (i in 0 until plots.size) {
+            if (!plots[i].isEmpty) return false
+        }
+        return true
+    }
 
     /**
      * Effective planting cost for [plantType], returning `0` for [PlantCatalog.RECOVERY_PLANT]

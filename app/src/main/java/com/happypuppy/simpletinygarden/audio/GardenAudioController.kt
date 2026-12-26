@@ -9,17 +9,23 @@ import com.happypuppy.simpletinygarden.sim.GardenEvent
 import kotlin.random.Random
 
 /**
- * Cooldown-throttled WAV SFX, looping cozy chiptune BGM, haptics, and gentle trauma shake.
+ * Cooldown-throttled WAV SFX, looping cozy chiptune BGM, coalesced haptics, and gentle trauma shake.
  */
 class GardenAudioController {
     private val sounds = HashMap<String, Sound>(12)
     private val lastPlayedMs = HashMap<String, Long>(12)
     private var bgm: Music? = null
+    private var bgmTarget: MusicPlaybackTarget? = null
+    private val musicCoordinator = MusicPlaybackCoordinator()
+    private val feedbackBatch = EventFeedbackBatch()
+    private val vibrateGate = VibrateCooldownGate()
 
     var soundEnabled: Boolean = true
     var musicEnabled: Boolean = true
         set(value) {
+            if (field == value) return
             field = value
+            musicCoordinator.invalidate()
             if (!value) {
                 bgm?.pause()
             }
@@ -50,87 +56,74 @@ class GardenAudioController {
         }
         val musicFile = Gdx.files.internal("music/garden_theme.wav")
         if (musicFile.exists()) {
-            bgm = Gdx.audio.newMusic(musicFile).apply {
+            val music = Gdx.audio.newMusic(musicFile).apply {
                 isLooping = true
                 volume = 0.34f
             }
+            bgm = music
+            bgmTarget = object : MusicPlaybackTarget {
+                override val isPlaying: Boolean
+                    get() = music.isPlaying
+
+                override fun play() {
+                    music.play()
+                }
+
+                override fun pause() {
+                    music.pause()
+                }
+            }
+            musicCoordinator.invalidate()
         }
     }
 
     fun updateMusicForPhase(phase: GamePhase, modalOpen: Boolean) {
-        val music = bgm ?: return
-        val shouldPlay = musicEnabled && !modalOpen && phase == GamePhase.PLAYING
-        if (shouldPlay) {
-            if (!music.isPlaying) {
-                music.play()
-            }
-        } else {
-            if (music.isPlaying) {
-                music.pause()
-            }
-        }
+        val target = bgmTarget ?: return
+        musicCoordinator.sync(
+            phase = phase,
+            modalOpen = modalOpen,
+            musicEnabled = musicEnabled,
+            target = target,
+        )
+    }
+
+    fun onResume() {
+        musicCoordinator.invalidate()
     }
 
     fun handleEvents(events: List<GardenEvent>) {
-        for (ev in events) {
-            when (ev) {
-                is GardenEvent.PlotPlanted -> {
-                    play("plant", 0.90f, 45L)
-                    vibrate(14)
-                }
-                is GardenEvent.PlotWatered -> {
-                    play("water", 0.92f, 45L)
-                    vibrate(16)
-                }
+        if (events.isEmpty()) return
+        for (i in 0 until events.size) {
+            when (val ev = events[i]) {
+                is GardenEvent.PlotPlanted -> play("plant", 0.90f, 45L)
+                is GardenEvent.PlotWatered -> play("water", 0.92f, 45L)
                 is GardenEvent.PlotHarvested -> {
                     if (ev.isGolden || ev.isFirstDiscovery) {
                         play("discovery", 0.96f, 80L)
-                        addTrauma(0.35f)
-                        vibrate(36)
                     } else {
                         play("harvest", 0.94f, 45L)
-                        addTrauma(0.20f)
-                        vibrate(24)
                     }
                 }
                 is GardenEvent.PlotInspected -> play("ui_click", 0.72f, 50L)
                 is GardenEvent.PlotBecameReady -> play("ready_chime", 0.78f, 180L)
-                is GardenEvent.SeedSelected -> {
-                    play("select_seed", 0.85f, 35L)
-                    vibrate(8)
-                }
-                is GardenEvent.InsufficientCoins -> {
-                    play("insufficient", 0.86f, 80L)
-                    addTrauma(0.28f)
-                    vibrate(28)
-                }
-                is GardenEvent.UpgradePurchased -> {
-                    play("upgrade", 0.96f, 80L)
-                    addTrauma(0.25f)
-                    vibrate(30)
-                }
-                is GardenEvent.MilestoneUnlocked -> {
-                    play("ready_chime", 0.88f, 120L)
-                }
-                is GardenEvent.MilestoneClaimed -> {
-                    play("upgrade", 0.98f, 80L)
-                    addTrauma(0.30f)
-                    vibrate(32)
-                }
-                is GardenEvent.WaterAllTriggered -> {
-                    play("water", 0.96f, 60L)
-                    vibrate(24)
-                }
+                is GardenEvent.SeedSelected -> play("select_seed", 0.85f, 35L)
+                is GardenEvent.InsufficientCoins -> play("insufficient", 0.86f, 80L)
+                is GardenEvent.UpgradePurchased -> play("upgrade", 0.96f, 80L)
+                is GardenEvent.MilestoneUnlocked -> play("ready_chime", 0.88f, 120L)
+                is GardenEvent.MilestoneClaimed -> play("upgrade", 0.98f, 80L)
+                is GardenEvent.WaterAllTriggered -> play("water", 0.96f, 60L)
                 is GardenEvent.HarvestAllTriggered -> {
                     play(if (ev.goldenCount > 0) "discovery" else "harvest", 0.98f, 60L)
-                    addTrauma(0.32f)
-                    vibrate(34)
                 }
-                is GardenEvent.GardenReset -> {
-                    play("ui_click", 0.85f, 60L)
-                    vibrate(22)
-                }
+                is GardenEvent.GardenReset -> play("ui_click", 0.85f, 60L)
             }
+        }
+        feedbackBatch.accumulate(events)
+        if (feedbackBatch.maxTrauma > 0f) {
+            addTrauma(feedbackBatch.maxTrauma)
+        }
+        if (feedbackBatch.maxVibrateMs > 0) {
+            vibrate(feedbackBatch.maxVibrateMs)
         }
     }
 
@@ -139,6 +132,7 @@ class GardenAudioController {
             sound.stop()
         }
         bgm?.pause()
+        musicCoordinator.invalidate()
     }
 
     fun updateShake(dt: Float, outOffset: FloatArray) {
@@ -175,12 +169,12 @@ class GardenAudioController {
     }
 
     private fun vibrate(ms: Int) {
-        if (hapticsEnabled) {
-            try {
-                Gdx.input.vibrate(ms)
-            } catch (_: Exception) {
-                // Emulator or device without vibrator.
-            }
+        if (!hapticsEnabled) return
+        if (!vibrateGate.tryAcquire(ms, TimeUtils.millis())) return
+        try {
+            Gdx.input.vibrate(ms)
+        } catch (_: Exception) {
+            // Emulator or device without vibrator.
         }
     }
 
@@ -191,5 +185,8 @@ class GardenAudioController {
         sounds.clear()
         bgm?.dispose()
         bgm = null
+        bgmTarget = null
+        musicCoordinator.invalidate()
+        vibrateGate.reset()
     }
 }

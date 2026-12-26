@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
-    <include domain="database" path="tiny_garden.db" />
-    <include domain="file" path="datastore/tiny_garden_preferences.preferences_pb" />
+    <include domain="sharedpref" path="simple_tiny_garden_prefs.xml" />
 </full-backup-content>

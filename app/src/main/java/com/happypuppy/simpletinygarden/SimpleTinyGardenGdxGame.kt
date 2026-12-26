@@ -22,6 +22,7 @@ import com.happypuppy.simpletinygarden.render.GardenSprites
 import com.happypuppy.simpletinygarden.render.GardenWorldRenderer
 import com.happypuppy.simpletinygarden.sim.GamePhase
 import com.happypuppy.simpletinygarden.sim.GardenEvent
+import com.happypuppy.simpletinygarden.sim.GardenFrameSnapshot
 import com.happypuppy.simpletinygarden.sim.GardenSimulation
 import com.happypuppy.simpletinygarden.ui.ActiveSheet
 import com.happypuppy.simpletinygarden.ui.AppBuildInfo
@@ -53,12 +54,40 @@ class SimpleTinyGardenGdxGame(
     private lateinit var inputController: GardenInputController
 
     private val frameEvents = ArrayList<GardenEvent>(16)
+    private val frameSnapshot = GardenFrameSnapshot()
     private val shakeOffset = FloatArray(2)
     private val startupSplash = StartupSplashController()
     private var visibleLeftX = 0f
     private var visibleBottomY = 0f
+    private var screenWidthPx = 0
+    private var screenHeightPx = 0
+    @Volatile
+    private var rawInsetLeftPx = 0
+    @Volatile
+    private var rawInsetTopPx = 0
+    @Volatile
+    private var rawInsetRightPx = 0
+    @Volatile
+    private var rawInsetBottomPx = 0
+    @Volatile
+    private var safeInsetsDirty = false
     private var systemReducedMotion = buildInfo.systemReducedMotion
     private var firstFrameNotified = false
+
+    fun updateSafeAreaInsetsPx(leftPx: Int, topPx: Int, rightPx: Int, bottomPx: Int) {
+        if (rawInsetLeftPx == leftPx &&
+            rawInsetTopPx == topPx &&
+            rawInsetRightPx == rightPx &&
+            rawInsetBottomPx == bottomPx
+        ) {
+            return
+        }
+        rawInsetLeftPx = leftPx
+        rawInsetTopPx = topPx
+        rawInsetRightPx = rightPx
+        rawInsetBottomPx = bottomPx
+        safeInsetsDirty = true
+    }
 
     override fun create() {
         camera = OrthographicCamera()
@@ -138,6 +167,7 @@ class SimpleTinyGardenGdxGame(
             onUiClick = { audio.playUiClick() },
         ).apply {
             settings = savedSettings
+            systemReducedMotion = this@SimpleTinyGardenGdxGame.systemReducedMotion
             syncSeedPageFor(simulation.state.selectedPlant)
         }
 
@@ -233,6 +263,8 @@ class SimpleTinyGardenGdxGame(
 
     private fun applyEdgeToEdgeViewport(width: Int, height: Int) {
         if (width <= 0 || height <= 0) return
+        screenWidthPx = width
+        screenHeightPx = height
         viewport.update(width, height, false)
         val extraW = (viewport.worldWidth - GardenLayout.WORLD_W).coerceAtLeast(0f)
         val extraH = (viewport.worldHeight - GardenLayout.WORLD_H).coerceAtLeast(0f)
@@ -246,6 +278,25 @@ class SimpleTinyGardenGdxGame(
             worldW = viewport.worldWidth,
             worldH = viewport.worldHeight,
         )
+        applySafeAreaInsetsIfReady()
+    }
+
+    private fun applySafeAreaInsetsIfReady() {
+        if (screenWidthPx <= 0 || screenHeightPx <= 0) return
+        safeInsetsDirty = false
+        val safeInsets = GardenLayout.computeSafeAreaInsetsFromPixels(
+            screenWidthPx = screenWidthPx,
+            screenHeightPx = screenHeightPx,
+            visibleLeftX = visibleLeftX,
+            visibleBottomY = visibleBottomY,
+            worldW = viewport.worldWidth,
+            worldH = viewport.worldHeight,
+            leftPx = rawInsetLeftPx,
+            topPx = rawInsetTopPx,
+            rightPx = rawInsetRightPx,
+            bottomPx = rawInsetBottomPx,
+        )
+        hudAndModals.updateSafeAreaInsets(safeInsets)
     }
 
     override fun resize(width: Int, height: Int) {
@@ -253,6 +304,9 @@ class SimpleTinyGardenGdxGame(
     }
 
     override fun render() {
+        if (safeInsetsDirty) {
+            applySafeAreaInsetsIfReady()
+        }
         val rawDt = Gdx.graphics.deltaTime
         val dt = rawDt.coerceIn(0f, 0.05f)
         val nowEpochMs = timeProvider.nowEpochMs()
@@ -270,7 +324,7 @@ class SimpleTinyGardenGdxGame(
             simulation.drainEvents(frameEvents)
             if (frameEvents.isNotEmpty()) {
                 audio.handleEvents(frameEvents)
-                worldRenderer.emitFromEvents(frameEvents, effectiveReducedMotion)
+                worldRenderer.emitFromEvents(frameEvents, effectiveReducedMotion, hudAndModals.chromeLayout.hudCoinRect)
             }
 
             worldRenderer.update(dt, effectiveReducedMotion)
@@ -297,13 +351,14 @@ class SimpleTinyGardenGdxGame(
         batch.projectionMatrix = camera.combined
 
         if (!startupSplash.isActive || startupSplash.isRevealingUnderlying) {
+            simulation.refreshFrameSnapshot(nowEpochMs, frameSnapshot)
             worldRenderer.render(
                 shapes = shapes,
                 batch = batch,
                 font = font,
                 layout = layout,
                 sim = simulation,
-                nowEpochMs = nowEpochMs,
+                snapshot = frameSnapshot,
                 leftX = visibleLeftX,
                 bottomY = visibleBottomY,
                 worldW = viewport.worldWidth,
@@ -317,7 +372,7 @@ class SimpleTinyGardenGdxGame(
             shapes.projectionMatrix = camera.combined
             batch.projectionMatrix = camera.combined
 
-            hudAndModals.render(shapes, batch, font, layout, simulation, nowEpochMs)
+            hudAndModals.render(shapes, batch, font, layout, simulation, frameSnapshot)
         }
 
         if (startupSplash.isActive) {
@@ -354,7 +409,9 @@ class SimpleTinyGardenGdxGame(
 
     override fun resume() {
         systemReducedMotion = buildInfo.systemReducedMotionProvider()
+        hudAndModals.systemReducedMotion = systemReducedMotion
         audio.reducedMotion = hudAndModals.settings.reducedMotion || systemReducedMotion
+        audio.onResume()
     }
 
     override fun dispose() {

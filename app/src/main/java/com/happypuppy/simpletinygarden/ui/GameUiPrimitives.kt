@@ -13,23 +13,40 @@ import com.happypuppy.simpletinygarden.render.HitRect
  * HappyPuppyApps Option A dark-first UI primitives for libGDX (Y-up world coords).
  */
 object GameUiPalette {
-    val BG_CANVAS: Color = Color.valueOf("0B1020")
-    val SURFACE_HUD: Color = Color(0.067f, 0.094f, 0.173f, 0.94f)
-    val SURFACE_CARD: Color = Color(0.067f, 0.094f, 0.173f, 1.0f)
-    val SURFACE_ELEVATED: Color = Color.valueOf("18223D")
-    val BORDER_SUBTLE: Color = Color.valueOf("2B3A5C")
+    private fun rgb(hex: Int, alpha: Float = 1f): Color = Color(
+        ((hex shr 16) and 0xFF) / 255f,
+        ((hex shr 8) and 0xFF) / 255f,
+        (hex and 0xFF) / 255f,
+        alpha,
+    )
+
+    val BG_CANVAS: Color = rgb(GardenPaletteTokens.BG_CANVAS)
+    val SURFACE_HUD: Color = rgb(GardenPaletteTokens.SURFACE_HUD, GardenPaletteTokens.SURFACE_HUD_ALPHA)
+    val SURFACE_CARD: Color = rgb(GardenPaletteTokens.SURFACE_CARD)
+    val SURFACE_ELEVATED: Color = rgb(GardenPaletteTokens.SURFACE_ELEVATED)
+    val SURFACE_DISABLED: Color = rgb(GardenPaletteTokens.SURFACE_DISABLED)
+    val BORDER_SUBTLE: Color = rgb(GardenPaletteTokens.BORDER_SUBTLE)
     val SCRIM_MODAL: Color = Color(0.027f, 0.043f, 0.086f, 0.74f)
 
-    val TEXT_PRIMARY: Color = Color.valueOf("F8FAFC")
-    val TEXT_SECONDARY: Color = Color.valueOf("94A3B8")
+    val TEXT_PRIMARY: Color = rgb(GardenPaletteTokens.TEXT_PRIMARY)
+    val TEXT_SECONDARY: Color = rgb(GardenPaletteTokens.TEXT_SECONDARY)
 
-    val ACCENT_PRIMARY: Color = Color.valueOf("34D399")
-    val ACCENT_SKY: Color = Color.valueOf("38BDF8")
-    val ACCENT_WARN: Color = Color.valueOf("F59E0B")
-    val ACCENT_DANGER: Color = Color.valueOf("FB7185")
-    val ACCENT_SUCCESS: Color = Color.valueOf("34D399")
-    val WOOD_FRAME: Color = Color.valueOf("5C3A21")
-    val WOOD_HIGHLIGHT: Color = Color.valueOf("8B5A2B")
+    val ACCENT_PRIMARY: Color = rgb(GardenPaletteTokens.ACCENT_PRIMARY)
+    val ACCENT_SKY: Color = rgb(GardenPaletteTokens.ACCENT_SKY)
+    val ACCENT_WARN: Color = rgb(GardenPaletteTokens.ACCENT_WARN)
+    val ACCENT_DANGER: Color = rgb(GardenPaletteTokens.ACCENT_DANGER)
+    val ACCENT_SUCCESS: Color = rgb(GardenPaletteTokens.ACCENT_SUCCESS)
+    val WOOD_FRAME: Color = rgb(GardenPaletteTokens.WOOD_FRAME)
+    val WOOD_HIGHLIGHT: Color = rgb(GardenPaletteTokens.WOOD_HIGHLIGHT)
+
+    val MUTED_GREEN: Color = rgb(GardenPaletteTokens.MUTED_GREEN)
+    val MUTED_GOLD: Color = rgb(GardenPaletteTokens.MUTED_GOLD)
+    val WATER_BTN_BG: Color = rgb(GardenPaletteTokens.WATER_BTN_BG, GardenPaletteTokens.WATER_BTN_ALPHA)
+    val HARVEST_BTN_BG: Color = rgb(GardenPaletteTokens.HARVEST_BTN_BG, GardenPaletteTokens.HARVEST_BTN_ALPHA)
+    val UNAFFORDABLE_CARD_BG: Color = rgb(
+        GardenPaletteTokens.UNAFFORDABLE_CARD_BG,
+        GardenPaletteTokens.UNAFFORDABLE_CARD_ALPHA,
+    )
 }
 
 object GameUiPrimitives {

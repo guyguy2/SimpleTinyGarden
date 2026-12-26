@@ -68,4 +68,44 @@ class R8AndEdgeToEdgeGuardTest {
             !stylesV35Xml.contains("android:navigationBarColor"),
         )
     }
+
+    @Test
+    fun backupRulesTargetLibgdxPreferencesAndDropLegacyRoomDatastorePaths() {
+        val appDir = resolveAppDir()
+        val backupXml = File(appDir, "src/main/res/xml/backup_rules.xml").readText()
+        val extractionXml = File(appDir, "src/main/res/xml/data_extraction_rules.xml").readText()
+
+        for ((name, xml) in listOf("backup_rules.xml" to backupXml, "data_extraction_rules.xml" to extractionXml)) {
+            assertTrue(
+                "$name must include simple_tiny_garden_prefs.xml under sharedpref",
+                xml.contains("domain=\"sharedpref\"") && xml.contains("path=\"simple_tiny_garden_prefs.xml\""),
+            )
+            assertTrue(
+                "$name must not reference removed Room database tiny_garden.db",
+                !xml.contains("tiny_garden.db"),
+            )
+            assertTrue(
+                "$name must not reference removed DataStore paths",
+                !xml.contains("datastore/"),
+            )
+        }
+    }
+
+    @Test
+    fun manifestDeclaresGameCategoryAndFullLargeScreenConfigChanges() {
+        val manifestXml = File(resolveAppDir(), "src/main/AndroidManifest.xml").readText()
+        assertTrue(
+            "AndroidManifest.xml must declare android:appCategory=\"game\" for Android 16 large screens",
+            manifestXml.contains("android:appCategory=\"game\""),
+        )
+        val configChangesLine = manifestXml.lines()
+            .firstOrNull { it.contains("android:configChanges=") }
+            ?: error("android:configChanges attribute missing from AndroidManifest.xml")
+        for (flag in listOf("orientation", "screenSize", "screenLayout", "smallestScreenSize", "density", "uiMode")) {
+            assertTrue(
+                "android:configChanges must include $flag: $configChangesLine",
+                configChangesLine.contains(flag),
+            )
+        }
+    }
 }

@@ -94,11 +94,79 @@ class GrowthCalculator(
         plot: GardenPlot,
         nowEpochMs: Long = timeProvider.nowEpochMs(),
         durationMultiplier: Float = 1.0f,
-    ): Boolean = calculate(
+    ): Boolean = computeStage(
         plot = plot,
         nowEpochMs = nowEpochMs,
         durationMultiplier = durationMultiplier,
-    ).stage == PlotStage.READY_TO_HARVEST
+    ) == PlotStage.READY_TO_HARVEST
+
+    /**
+     * Zero-allocation stage calculation for hot loops (`tick()`, plot counters).
+     */
+    fun computeStage(
+        plot: GardenPlot,
+        nowEpochMs: Long = timeProvider.nowEpochMs(),
+        durationMultiplier: Float = 1.0f,
+    ): PlotStage {
+        val plantType = plot.plantType ?: return PlotStage.EMPTY
+        val wateredAtEpochMs = plot.wateredAtEpochMs ?: return PlotStage.PLANTED_SEED
+        val growthDurationMs = effectiveDurationMs(
+            baseDurationMs = PlantCatalog.configFor(plantType).growthDurationMs,
+            durationMultiplier = durationMultiplier,
+        )
+        val elapsedMs = (nowEpochMs - wateredAtEpochMs).coerceAtLeast(0L)
+        if (elapsedMs >= growthDurationMs) return PlotStage.READY_TO_HARVEST
+        val progress = (elapsedMs.toDouble() / growthDurationMs.toDouble())
+            .toFloat()
+            .coerceIn(0f, READY_THRESHOLD.nextDown())
+        return stageForProgress(progress)
+    }
+
+    /**
+     * Zero-allocation calculation that writes stage, progress, and remaining milliseconds
+     * directly into pre-allocated parallel arrays at [slotIndex].
+     */
+    fun calculateInto(
+        plot: GardenPlot,
+        nowEpochMs: Long,
+        durationMultiplier: Float,
+        slotIndex: Int,
+        outStages: Array<PlotStage>,
+        outProgress: FloatArray,
+        outRemainingMs: LongArray,
+    ) {
+        val plantType = plot.plantType
+        if (plantType == null) {
+            outStages[slotIndex] = PlotStage.EMPTY
+            outProgress[slotIndex] = 0f
+            outRemainingMs[slotIndex] = 0L
+            return
+        }
+        val growthDurationMs = effectiveDurationMs(
+            baseDurationMs = PlantCatalog.configFor(plantType).growthDurationMs,
+            durationMultiplier = durationMultiplier,
+        )
+        val wateredAtEpochMs = plot.wateredAtEpochMs
+        if (wateredAtEpochMs == null) {
+            outStages[slotIndex] = PlotStage.PLANTED_SEED
+            outProgress[slotIndex] = 0f
+            outRemainingMs[slotIndex] = growthDurationMs
+            return
+        }
+        val elapsedMs = (nowEpochMs - wateredAtEpochMs).coerceAtLeast(0L)
+        if (elapsedMs >= growthDurationMs) {
+            outStages[slotIndex] = PlotStage.READY_TO_HARVEST
+            outProgress[slotIndex] = READY_THRESHOLD
+            outRemainingMs[slotIndex] = 0L
+            return
+        }
+        val progress = (elapsedMs.toDouble() / growthDurationMs.toDouble())
+            .toFloat()
+            .coerceIn(0f, READY_THRESHOLD.nextDown())
+        outStages[slotIndex] = stageForProgress(progress)
+        outProgress[slotIndex] = progress
+        outRemainingMs[slotIndex] = growthDurationMs - elapsedMs
+    }
 
     companion object {
         const val GROWING_THRESHOLD: Float = 0.33f

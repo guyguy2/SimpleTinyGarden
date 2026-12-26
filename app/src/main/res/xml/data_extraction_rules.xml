@@ -1,11 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
     <cloud-backup>
-        <include domain="database" path="tiny_garden.db" />
-        <include domain="file" path="datastore/tiny_garden_preferences.preferences_pb" />
+        <include domain="sharedpref" path="simple_tiny_garden_prefs.xml" />
     </cloud-backup>
     <device-transfer>
-        <include domain="database" path="tiny_garden.db" />
-        <include domain="file" path="datastore/tiny_garden_preferences.preferences_pb" />
+        <include domain="sharedpref" path="simple_tiny_garden_prefs.xml" />
     </device-transfer>
 </data-extraction-rules>

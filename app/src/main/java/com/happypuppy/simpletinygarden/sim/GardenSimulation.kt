@@ -65,12 +65,18 @@ class GardenSimulation(
     private val readyAnnounced = BooleanArray(PlantCatalog.PLOT_COUNT)
     private val pendingEvents = ArrayList<GardenEvent>(16)
 
+    private var cachedDiscoveredCount: Int = 0
+    private var cachedTotalHarvests: Int = 0
+    private var cachedTotalGoldenHarvests: Int = 0
+    private var cachedUnclaimedMilestonesCount: Int = 0
+
     var feedbackBannerText: String = ""
         private set
     var feedbackBannerTimer: Float = 0f
         private set
 
     init {
+        recomputeCachedCounters()
         syncReadyFlags(timeProvider.nowEpochMs())
         evaluateMilestones(emitEvents = false)
     }
@@ -123,6 +129,7 @@ class GardenSimulation(
         unlockedMilestonesSet.addAll(snapshot.claimedMilestones)
         claimedMilestonesSet.clear()
         claimedMilestonesSet.addAll(snapshot.claimedMilestones)
+        recomputeCachedCounters()
         syncReadyFlags(nowEpochMs)
         evaluateMilestones(emitEvents = false)
     }
@@ -149,15 +156,15 @@ class GardenSimulation(
         if (phase != GamePhase.PLAYING) return
 
         val durMult = upgrades.durationMultiplier
-        for (index in state.plots.indices) {
-            val plot = state.plots[index]
+        val plots = state.plots
+        for (index in 0 until plots.size) {
+            val plot = plots[index]
             val plant = plot.plantType ?: continue
-            val growth = growthCalculator.calculate(
+            val isReady = growthCalculator.computeStage(
                 plot = plot,
                 nowEpochMs = nowEpochMs,
                 durationMultiplier = durMult,
-            )
-            val isReady = growth.stage == PlotStage.READY_TO_HARVEST
+            ) == PlotStage.READY_TO_HARVEST
             if (isReady && !readyAnnounced[index]) {
                 readyAnnounced[index] = true
                 pendingEvents.add(GardenEvent.PlotBecameReady(plotIndex = index, plantType = plant))
@@ -277,6 +284,7 @@ class GardenSimulation(
 
         if (count > 0) {
             state = state.copy(coins = coinsBalance, plots = updatedPlots)
+            recomputeCachedCounters()
             pendingEvents.add(
                 GardenEvent.HarvestAllTriggered(
                     count = count,
@@ -323,6 +331,7 @@ class GardenSimulation(
         if (id !in unlockedMilestonesSet || id in claimedMilestonesSet) return false
         val def = MilestoneCatalog.defFor(id)
         claimedMilestonesSet.add(id)
+        recomputeMilestoneCounters()
         state = state.copy(coins = state.coins + def.rewardCoins)
         pendingEvents.add(GardenEvent.MilestoneClaimed(id = id, rewardCoins = def.rewardCoins))
         setBanner("Goal '${def.title}' claimed: +${def.rewardCoins} coins!", 3.0f)
@@ -342,8 +351,7 @@ class GardenSimulation(
 
     fun isMilestoneClaimed(id: MilestoneId): Boolean = id in claimedMilestonesSet
 
-    fun unclaimedMilestoneCount(): Int =
-        unlockedMilestonesSet.count { it !in claimedMilestonesSet }
+    fun unclaimedMilestoneCount(): Int = cachedUnclaimedMilestonesCount
 
     fun resetGarden() {
         state = GardenState(
@@ -358,6 +366,7 @@ class GardenSimulation(
         }
         unlockedMilestonesSet.clear()
         claimedMilestonesSet.clear()
+        recomputeCachedCounters()
         readyAnnounced.fill(false)
         setBanner("Garden reset to starter defaults", 3.0f)
         pendingEvents.add(GardenEvent.GardenReset)
@@ -392,38 +401,114 @@ class GardenSimulation(
     fun canAfford(plantType: PlantType): Boolean =
         rules.canAfford(plantType = plantType, coins = state.coins, plots = state.plots)
 
-    fun discoveredCount(): Int = statsMap.values.count { it.discovered }
+    fun discoveredCount(): Int = cachedDiscoveredCount
 
-    fun totalHarvests(): Int = statsMap.values.sumOf { it.harvestCount }
+    fun totalHarvests(): Int = cachedTotalHarvests
 
-    fun totalGoldenHarvests(): Int = statsMap.values.sumOf { it.goldenHarvestCount }
+    fun totalGoldenHarvests(): Int = cachedTotalGoldenHarvests
 
-    fun nextReadyRemainingMs(nowEpochMs: Long = timeProvider.nowEpochMs()): Long? {
-        var minMs: Long? = null
+    /**
+     * Populates [out] once per render frame using indexed loops and primitive arrays
+     * with zero `PlotGrowthState` or `Iterator` allocations.
+     */
+    fun refreshFrameSnapshot(
+        nowEpochMs: Long = timeProvider.nowEpochMs(),
+        out: GardenFrameSnapshot,
+    ) {
+        val plots = state.plots
         val durMult = upgrades.durationMultiplier
-        for (plot in state.plots) {
-            if (!plot.isWatered) continue
-            val growth = growthCalculator.calculate(
+        var waterNeed = 0
+        var ready = 0
+        var hasNext = false
+        var minRemaining = Long.MAX_VALUE
+        var allEmpty = true
+
+        for (i in 0 until PlantCatalog.PLOT_COUNT) {
+            val plot = plots[i]
+            if (!plot.isEmpty) allEmpty = false
+            growthCalculator.calculateInto(
                 plot = plot,
                 nowEpochMs = nowEpochMs,
                 durationMultiplier = durMult,
+                slotIndex = i,
+                outStages = out.plotStages,
+                outProgress = out.plotProgress,
+                outRemainingMs = out.plotRemainingMs,
             )
-            if (growth.stage != PlotStage.READY_TO_HARVEST && growth.remainingMs > 0L) {
-                minMs = if (minMs == null) growth.remainingMs else minOf(minMs, growth.remainingMs)
+            when (out.plotStages[i]) {
+                PlotStage.PLANTED_SEED -> waterNeed++
+                PlotStage.READY_TO_HARVEST -> ready++
+                PlotStage.SPROUT, PlotStage.GROWING, PlotStage.MATURE -> {
+                    val rem = out.plotRemainingMs[i]
+                    if (rem > 0L && rem < minRemaining) {
+                        minRemaining = rem
+                        hasNext = true
+                    }
+                }
+                PlotStage.EMPTY -> Unit
             }
         }
-        return minMs
+
+        out.coins = state.coins
+        out.waterNeedCount = waterNeed
+        out.readyCount = ready
+        out.hasNextReady = hasNext
+        out.nextReadyRemainingMs = if (hasNext) minRemaining else 0L
+        out.allPlotsEmpty = allEmpty
+        out.freeRecoveryActive = allEmpty && state.coins < PlantCatalog.cheapestSeedCost
+        out.discoveredCount = cachedDiscoveredCount
+        out.claimedMilestonesCount = claimedMilestonesSet.size
+        out.unclaimedMilestonesCount = cachedUnclaimedMilestonesCount
     }
 
-    fun countWaterNeedPlots(nowEpochMs: Long = timeProvider.nowEpochMs()): Int =
-        state.plots.count {
-            growthCalculator.calculate(it, nowEpochMs, upgrades.durationMultiplier).stage == PlotStage.PLANTED_SEED
+    fun nextReadyRemainingMs(nowEpochMs: Long = timeProvider.nowEpochMs()): Long? {
+        var minMs: Long = Long.MAX_VALUE
+        var found = false
+        val durMult = upgrades.durationMultiplier
+        val plots = state.plots
+        for (i in 0 until plots.size) {
+            val plot = plots[i]
+            val plantType = plot.plantType ?: continue
+            val wateredAt = plot.wateredAtEpochMs ?: continue
+            val growthDurationMs = GrowthCalculator.effectiveDurationMs(
+                baseDurationMs = PlantCatalog.configFor(plantType).growthDurationMs,
+                durationMultiplier = durMult,
+            )
+            val elapsedMs = (nowEpochMs - wateredAt).coerceAtLeast(0L)
+            if (elapsedMs < growthDurationMs) {
+                val rem = growthDurationMs - elapsedMs
+                if (rem > 0L && rem < minMs) {
+                    minMs = rem
+                    found = true
+                }
+            }
         }
+        return if (found) minMs else null
+    }
 
-    fun countReadyPlots(nowEpochMs: Long = timeProvider.nowEpochMs()): Int =
-        state.plots.count {
-            growthCalculator.calculate(it, nowEpochMs, upgrades.durationMultiplier).stage == PlotStage.READY_TO_HARVEST
+    fun countWaterNeedPlots(nowEpochMs: Long = timeProvider.nowEpochMs()): Int {
+        var count = 0
+        val durMult = upgrades.durationMultiplier
+        val plots = state.plots
+        for (i in 0 until plots.size) {
+            if (growthCalculator.computeStage(plots[i], nowEpochMs, durMult) == PlotStage.PLANTED_SEED) {
+                count++
+            }
         }
+        return count
+    }
+
+    fun countReadyPlots(nowEpochMs: Long = timeProvider.nowEpochMs()): Int {
+        var count = 0
+        val durMult = upgrades.durationMultiplier
+        val plots = state.plots
+        for (i in 0 until plots.size) {
+            if (growthCalculator.computeStage(plots[i], nowEpochMs, durMult) == PlotStage.READY_TO_HARVEST) {
+                count++
+            }
+        }
+        return count
+    }
 
     fun drainEvents(out: MutableList<GardenEvent>) {
         if (pendingEvents.isEmpty()) return
@@ -561,6 +646,7 @@ class GardenSimulation(
                 goldenHarvestCount = existingStat.goldenHarvestCount + if (validation.isGolden) 1 else 0,
                 firstHarvestedAtEpochMs = existingStat.firstHarvestedAtEpochMs ?: nowEpochMs,
             )
+            recomputeCachedCounters()
             pendingEvents.add(
                 GardenEvent.PlotHarvested(
                     plotIndex = plotIndex,
@@ -582,26 +668,67 @@ class GardenSimulation(
     }
 
     private fun evaluateMilestones(emitEvents: Boolean) {
-        val occupied = state.plots.count { !it.isEmpty }
+        var occupied = 0
+        val plots = state.plots
+        for (i in 0 until plots.size) {
+            if (!plots[i].isEmpty) occupied++
+        }
         if (occupied > maxSimultaneousPlanted) {
             maxSimultaneousPlanted = occupied
         }
-        for (def in MilestoneCatalog.all) {
+        val catalog = MilestoneCatalog.all
+        var changed = false
+        for (i in 0 until catalog.size) {
+            val def = catalog[i]
             if (def.id in unlockedMilestonesSet) continue
             if (milestoneProgress(def.id) >= def.target) {
                 unlockedMilestonesSet.add(def.id)
+                changed = true
                 if (emitEvents) {
                     pendingEvents.add(GardenEvent.MilestoneUnlocked(def.id))
                 }
             }
         }
+        if (changed) {
+            recomputeMilestoneCounters()
+        }
+    }
+
+    private fun recomputeCachedCounters() {
+        var discovered = 0
+        var harvests = 0
+        var golden = 0
+        val types = PlantType.entries
+        for (i in 0 until types.size) {
+            val stat = statsMap[types[i]] ?: continue
+            if (stat.discovered) discovered++
+            harvests += stat.harvestCount
+            golden += stat.goldenHarvestCount
+        }
+        cachedDiscoveredCount = discovered
+        cachedTotalHarvests = harvests
+        cachedTotalGoldenHarvests = golden
+        recomputeMilestoneCounters()
+    }
+
+    private fun recomputeMilestoneCounters() {
+        var unclaimed = 0
+        val catalog = MilestoneCatalog.all
+        for (i in 0 until catalog.size) {
+            val id = catalog[i].id
+            if (id in unlockedMilestonesSet && id !in claimedMilestonesSet) {
+                unclaimed++
+            }
+        }
+        cachedUnclaimedMilestonesCount = unclaimed
     }
 
     private fun syncReadyFlags(nowEpochMs: Long) {
         val durMult = upgrades.durationMultiplier
-        for (index in state.plots.indices) {
-            val growth = growthCalculator.calculate(state.plots[index], nowEpochMs, durMult)
-            readyAnnounced[index] = growth.stage == PlotStage.READY_TO_HARVEST
+        val plots = state.plots
+        for (index in 0 until plots.size) {
+            readyAnnounced[index] = growthCalculator.computeStage(plots[index], nowEpochMs, durMult) ==
+                PlotStage.READY_TO_HARVEST
         }
     }
 
@@ -620,6 +747,17 @@ class GardenSimulation(
             PlantType.TOMATO -> "Tomato"
             PlantType.PUMPKIN -> "Pumpkin"
             PlantType.WATERMELON -> "Watermelon"
+        }
+
+        fun displayNameUpper(type: PlantType): String = when (type) {
+            PlantType.CARROT -> "CARROT"
+            PlantType.RADISH -> "RADISH"
+            PlantType.STRAWBERRY -> "STRAWBERRY"
+            PlantType.BLUEBERRY -> "BLUEBERRY"
+            PlantType.SUNFLOWER -> "SUNFLOWER"
+            PlantType.TOMATO -> "TOMATO"
+            PlantType.PUMPKIN -> "PUMPKIN"
+            PlantType.WATERMELON -> "WATERMELON"
         }
 
         fun shortName(type: PlantType): String = when (type) {

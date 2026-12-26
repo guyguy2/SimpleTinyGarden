@@ -29,7 +29,7 @@ data class GardenIconControlSpec(
 )
 
 object GardenUiControls {
-    const val MIN_TOUCH_TARGET: Float = 48f
+    const val MIN_TOUCH_TARGET: Float = GardenLayout.MIN_TOUCH_TARGET_WORLD
     const val MIN_GAP: Float = 8f
 
     val ALL: List<GardenIconControlSpec> = listOf(

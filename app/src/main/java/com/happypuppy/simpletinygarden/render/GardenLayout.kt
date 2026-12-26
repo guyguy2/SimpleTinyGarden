@@ -435,9 +435,11 @@ object AboutModalLayout {
 /** Shop modal geometry shared between renderer, input dispatch, and layout tests. */
 object ShopModalLayout {
     private const val CARD_W: Float = 480f
-    private const val CARD_H: Float = 700f
+    private const val CARD_H: Float = 678f
     private const val BTN_H: Float = 64f
-    private const val ROW_PAD_X: Float = 20f
+    private const val PAD: Float = 20f
+    private const val TAB_GAP: Float = 12f
+    private const val PAGER_SIZE: Float = 64f
 
     val card: HitRect = HitRect(
         x = (GardenLayout.WORLD_W - CARD_W) * 0.5f,
@@ -446,15 +448,17 @@ object ShopModalLayout {
         h = CARD_H,
     )
     private val top: Float = card.y + card.h
-    private val tabW: Float = (CARD_W - 60f) * 0.5f
-    private val tabY: Float = top - 118f
-    private val rowX: Float = card.x + ROW_PAD_X
-    private val rowW: Float = CARD_W - ROW_PAD_X * 2f
-    private val firstRowTop: Float = top - 130f
+    private val rowX: Float = card.x + PAD
+    private val rowW: Float = CARD_W - PAD * 2f
+    private val tabW: Float = (rowW - TAB_GAP) * 0.5f
+    private val tabY: Float = top - 184f
+    private val firstRowTop: Float = tabY - 12f
 
-    val closeButton: HitRect = HitRect(card.x + 24f, card.y + 20f, CARD_W - 48f, BTN_H)
-    val tabSeeds: HitRect = HitRect(card.x + 24f, tabY, tabW, BTN_H)
-    val tabUpgrades: HitRect = HitRect(card.x + 36f + tabW, tabY, tabW, BTN_H)
+    val closeButton: HitRect = HitRect(card.x + CARD_W - PAD - BTN_H, top - 16f - BTN_H, BTN_H, BTN_H)
+    val titleCenterY: Float = closeButton.centerY
+    val subtitleCenterY: Float = top - 100f
+    val tabSeeds: HitRect = HitRect(rowX, tabY, tabW, BTN_H)
+    val tabUpgrades: HitRect = HitRect(rowX + tabW + TAB_GAP, tabY, tabW, BTN_H)
 
     const val SEED_ROW_H: Float = 88f
     const val SEED_ROW_GAP: Float = 10f
@@ -466,8 +470,8 @@ object ShopModalLayout {
         val btnW = 116f
         HitRect(row.x + row.w - btnW - 12f, row.y + (row.h - BTN_H) * 0.5f, btnW, BTN_H)
     }
-    val prevPageButton: HitRect = HitRect(card.x + 24f, card.y + 96f, 132f, BTN_H)
-    val nextPageButton: HitRect = HitRect(card.x + CARD_W - 24f - 132f, card.y + 96f, 132f, BTN_H)
+    val prevPageButton: HitRect = HitRect(rowX, card.y + PAD, PAGER_SIZE, BTN_H)
+    val nextPageButton: HitRect = HitRect(rowX + rowW - PAGER_SIZE, card.y + PAD, PAGER_SIZE, BTN_H)
 
     const val UPGRADE_ROW_H: Float = 104f
     const val UPGRADE_ROW_GAP: Float = 12f
@@ -481,16 +485,18 @@ object ShopModalLayout {
     }
 
     val seedTabInteractiveRects: List<HitRect> =
-        listOf(tabSeeds, tabUpgrades, prevPageButton, nextPageButton, closeButton) + seedActionButtons
+        listOf(closeButton, tabSeeds, tabUpgrades, prevPageButton, nextPageButton) + seedActionButtons
 
     val upgradeTabInteractiveRects: List<HitRect> =
-        listOf(tabSeeds, tabUpgrades, closeButton) + upgradeActionButtons
+        listOf(closeButton, tabSeeds, tabUpgrades) + upgradeActionButtons
 }
 
 /** Collection modal geometry shared between renderer, input dispatch, and layout tests. */
 object CollectionModalLayout {
     private const val CARD_W: Float = 486f
-    private const val CARD_H: Float = 648f
+    private const val CARD_H: Float = 590f
+    private const val PAD: Float = 20f
+    private const val BTN_H: Float = 64f
     private const val COL_W: Float = 216f
     private const val COL_GAP: Float = 14f
     private const val CELL_H: Float = 104f
@@ -502,8 +508,13 @@ object CollectionModalLayout {
         w = CARD_W,
         h = CARD_H,
     )
+    private val top: Float = card.y + CARD_H
     private val gridLeft: Float = card.x + (CARD_W - (COL_W * 2f + COL_GAP)) * 0.5f
-    private val gridTop: Float = card.y + CARD_H - 92f
+    private val gridTop: Float = top - 122f
+
+    val closeButton: HitRect = HitRect(card.x + CARD_W - PAD - BTN_H, top - 16f - BTN_H, BTN_H, BTN_H)
+    val titleCenterY: Float = closeButton.centerY
+    val subtitleCenterY: Float = top - 100f
 
     val cellRects: List<HitRect> = List(PlantCatalog.plants.size) { i ->
         val row = i / 2
@@ -515,14 +526,14 @@ object CollectionModalLayout {
             h = CELL_H,
         )
     }
-    val closeButton: HitRect = HitRect(card.x + 24f, card.y + 20f, CARD_W - 48f, 64f)
     val interactiveRects: List<HitRect> = listOf(closeButton)
 }
 
 /** Milestones / Garden Goals modal geometry shared between renderer, input dispatch, and layout tests. */
 object MilestonesModalLayout {
     private const val CARD_W: Float = 480f
-    private const val CARD_H: Float = 700f
+    private const val CARD_H: Float = 638f
+    private const val PAD: Float = 20f
     private const val ROW_H: Float = 74f
     private const val ROW_GAP: Float = 10f
     private const val BTN_H: Float = 64f
@@ -533,9 +544,14 @@ object MilestonesModalLayout {
         w = CARD_W,
         h = CARD_H,
     )
-    private val rowX: Float = card.x + 20f
-    private val rowW: Float = CARD_W - 40f
-    private val firstRowTop: Float = card.y + CARD_H - 92f
+    private val top: Float = card.y + CARD_H
+    private val rowX: Float = card.x + PAD
+    private val rowW: Float = CARD_W - PAD * 2f
+    private val firstRowTop: Float = top - 122f
+
+    val closeButton: HitRect = HitRect(card.x + CARD_W - PAD - BTN_H, top - 16f - BTN_H, BTN_H, BTN_H)
+    val titleCenterY: Float = closeButton.centerY
+    val subtitleCenterY: Float = top - 100f
 
     val rowRects: List<HitRect> = List(MilestoneCatalog.all.size) { i ->
         val rowY = firstRowTop - (i + 1) * ROW_H - i * ROW_GAP
@@ -545,6 +561,5 @@ object MilestonesModalLayout {
         val btnW = 124f
         HitRect(row.x + row.w - btnW - 10f, row.y + (row.h - BTN_H) * 0.5f, btnW, BTN_H)
     }
-    val closeButton: HitRect = HitRect(card.x + 24f, card.y + 20f, CARD_W - 48f, BTN_H)
     val interactiveRects: List<HitRect> = listOf(closeButton) + actionButtons
 }

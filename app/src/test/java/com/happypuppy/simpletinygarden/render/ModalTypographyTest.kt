@@ -124,7 +124,7 @@ class ModalTypographyTest {
             Triple(l.hapticsRow, "Haptics" to l.ROW_TEXT_INSET, "OFF" to ModalTypography.ROW_VALUE),
             // Worst-case system-locked Reduced Motion label ("ON (SYS)")
             Triple(l.reducedMotionRow, "Reduced Motion" to l.ROW_TEXT_INSET, "ON (SYS)" to ModalTypography.ROW_VALUE),
-            Triple(l.resetGardenRow, "Reset Garden" to l.ROW_VALUE_INSET, "CLEAR" to ModalTypography.ROW_TRAILING),
+            Triple(l.resetGardenRow, "Reset Garden" to l.ROW_TEXT_INSET, "CLEAR" to ModalTypography.ROW_TRAILING),
             // Worst-case semver for the version suffix
             Triple(l.aboutRow, "About Simple Tiny Garden" to l.ROW_TEXT_INSET, "v10.10.10" to ModalTypography.ROW_TRAILING),
         )

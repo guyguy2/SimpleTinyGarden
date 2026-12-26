@@ -17,6 +17,10 @@ enum class GardenControlScreen {
     PAUSED,
     SETTINGS,
     ABOUT,
+    SHOP_SEEDS,
+    SHOP_UPGRADES,
+    COLLECTION,
+    MILESTONES,
 }
 
 data class GardenIconControlSpec(
@@ -145,6 +149,13 @@ object GardenUiControls {
             hasToggleVisualState = true,
         ),
         GardenIconControlSpec(
+            id = "settings_reset_garden",
+            screen = GardenControlScreen.SETTINGS,
+            contentDescription = "Reset garden progress",
+            tier = GardenControlTier.ICON_AND_LABEL,
+            bounds = SettingsModalLayout.resetGardenRow,
+        ),
+        GardenIconControlSpec(
             id = "settings_about",
             screen = GardenControlScreen.SETTINGS,
             contentDescription = "About Simple Tiny Garden",
@@ -181,5 +192,84 @@ object GardenUiControls {
             tier = GardenControlTier.ICON_AND_LABEL,
             bounds = AboutModalLayout.backButton,
         ),
-    )
+
+        // Shop modal (Seeds tab + shared header/tabs)
+        GardenIconControlSpec(
+            id = "shop_close",
+            screen = GardenControlScreen.SHOP_SEEDS,
+            contentDescription = "Close shop",
+            tier = GardenControlTier.ICON_ONLY,
+            bounds = ShopModalLayout.closeButton,
+        ),
+        GardenIconControlSpec(
+            id = "shop_tab_seeds",
+            screen = GardenControlScreen.SHOP_SEEDS,
+            contentDescription = "Seeds tab",
+            tier = GardenControlTier.ICON_AND_LABEL,
+            bounds = ShopModalLayout.tabSeeds,
+        ),
+        GardenIconControlSpec(
+            id = "shop_tab_upgrades",
+            screen = GardenControlScreen.SHOP_SEEDS,
+            contentDescription = "Upgrades tab",
+            tier = GardenControlTier.ICON_AND_LABEL,
+            bounds = ShopModalLayout.tabUpgrades,
+        ),
+        GardenIconControlSpec(
+            id = "shop_prev_page",
+            screen = GardenControlScreen.SHOP_SEEDS,
+            contentDescription = "Previous shop seed page",
+            tier = GardenControlTier.ICON_ONLY,
+            bounds = ShopModalLayout.prevPageButton,
+        ),
+        GardenIconControlSpec(
+            id = "shop_next_page",
+            screen = GardenControlScreen.SHOP_SEEDS,
+            contentDescription = "Next shop seed page",
+            tier = GardenControlTier.ICON_ONLY,
+            bounds = ShopModalLayout.nextPageButton,
+        ),
+    ) + ShopModalLayout.seedActionButtons.mapIndexed { idx, rect ->
+        GardenIconControlSpec(
+            id = "shop_seed_action_$idx",
+            screen = GardenControlScreen.SHOP_SEEDS,
+            contentDescription = "Select or view seed option ${idx + 1}",
+            tier = GardenControlTier.ICON_AND_LABEL,
+            bounds = rect,
+        )
+    } + ShopModalLayout.upgradeActionButtons.mapIndexed { idx, rect ->
+        GardenIconControlSpec(
+            id = "shop_upgrade_action_$idx",
+            screen = GardenControlScreen.SHOP_UPGRADES,
+            contentDescription = "Purchase or view upgrade ${idx + 1}",
+            tier = GardenControlTier.ICON_AND_LABEL,
+            bounds = rect,
+        )
+    } + listOf(
+        // Collection modal
+        GardenIconControlSpec(
+            id = "collection_close",
+            screen = GardenControlScreen.COLLECTION,
+            contentDescription = "Close plant collection",
+            tier = GardenControlTier.ICON_ONLY,
+            bounds = CollectionModalLayout.closeButton,
+        ),
+
+        // Milestones modal
+        GardenIconControlSpec(
+            id = "milestones_close",
+            screen = GardenControlScreen.MILESTONES,
+            contentDescription = "Close garden goals",
+            tier = GardenControlTier.ICON_ONLY,
+            bounds = MilestonesModalLayout.closeButton,
+        ),
+    ) + MilestonesModalLayout.actionButtons.mapIndexed { idx, rect ->
+        GardenIconControlSpec(
+            id = "milestones_action_$idx",
+            screen = GardenControlScreen.MILESTONES,
+            contentDescription = "Goal status or claim reward ${idx + 1}",
+            tier = GardenControlTier.ICON_AND_LABEL,
+            bounds = rect,
+        )
+    }
 }

@@ -371,6 +371,156 @@ object GardenUiIcons {
         }
     }
 
+    fun drawCheckIcon(
+        shapes: ShapeRenderer,
+        cx: Float,
+        cy: Float,
+        color: Color,
+        scale: Float = 1f,
+    ) {
+        val thick = 2.8f * scale
+        val vx = cx - 2.2f * scale
+        val vy = cy - 5.2f * scale
+        shapes.color = color
+        drawThickLine(shapes, cx - 7.4f * scale, cy - 0.2f * scale, vx, vy, thick)
+        drawThickLine(shapes, vx, vy, cx + 7.6f * scale, cy + 5.6f * scale, thick)
+        shapes.circle(vx, vy, thick * 0.48f, 10)
+    }
+
+    fun drawPadlockIcon(
+        shapes: ShapeRenderer,
+        cx: Float,
+        cy: Float,
+        color: Color,
+        bgCutout: Color,
+        scale: Float = 1f,
+    ) {
+        // Shackle arch
+        shapes.color = color
+        shapes.circle(cx, cy + 3.0f * scale, 5.2f * scale, 16)
+        shapes.color = bgCutout
+        shapes.circle(cx, cy + 3.0f * scale, 2.8f * scale, 14)
+        // Lock body
+        GameUiPrimitives.drawRoundedRectFilled(
+            shapes, cx - 7.0f * scale, cy - 8.2f * scale, 14.0f * scale, 11.4f * scale, 2.2f * scale, color,
+        )
+        // Keyhole cutout
+        shapes.color = bgCutout
+        shapes.circle(cx, cy - 1.6f * scale, 1.8f * scale, 12)
+        shapes.rect(cx - 0.9f * scale, cy - 5.2f * scale, 1.8f * scale, 3.6f * scale)
+    }
+
+    fun drawCoinIcon(
+        shapes: ShapeRenderer,
+        cx: Float,
+        cy: Float,
+        color: Color,
+        bgCutout: Color,
+        scale: Float = 1f,
+    ) {
+        shapes.color = color
+        shapes.circle(cx, cy, 9.0f * scale, 20)
+        shapes.color = bgCutout
+        shapes.circle(cx, cy, 6.6f * scale, 18)
+        shapes.color = color
+        shapes.circle(cx, cy, 5.2f * scale, 16)
+        GameUiPrimitives.drawRoundedRectFilled(
+            shapes, cx - 1.2f * scale, cy - 3.3f * scale, 2.4f * scale, 6.6f * scale, 0.9f * scale, bgCutout,
+        )
+    }
+
+    fun drawSproutIcon(
+        shapes: ShapeRenderer,
+        cx: Float,
+        cy: Float,
+        color: Color,
+        scale: Float = 1f,
+    ) {
+        shapes.color = color
+        // Soil base + central stem
+        GameUiPrimitives.drawRoundedRectFilled(
+            shapes, cx - 4.8f * scale, cy - 8.6f * scale, 9.6f * scale, 2.2f * scale, 1.1f * scale, color,
+        )
+        shapes.rect(cx - 1.2f * scale, cy - 7.4f * scale, 2.4f * scale, 10.2f * scale)
+        // Left leaf
+        shapes.triangle(
+            cx - 0.4f * scale, cy - 0.8f * scale,
+            cx - 8.8f * scale, cy + 6.8f * scale,
+            cx - 7.4f * scale, cy + 0.4f * scale,
+        )
+        shapes.triangle(
+            cx - 0.4f * scale, cy - 0.8f * scale,
+            cx - 8.8f * scale, cy + 6.8f * scale,
+            cx - 1.8f * scale, cy + 5.2f * scale,
+        )
+        // Right leaf (slightly higher for natural sprout silhouette)
+        shapes.triangle(
+            cx + 0.4f * scale, cy + 0.8f * scale,
+            cx + 8.8f * scale, cy + 8.2f * scale,
+            cx + 7.4f * scale, cy + 1.8f * scale,
+        )
+        shapes.triangle(
+            cx + 0.4f * scale, cy + 0.8f * scale,
+            cx + 8.8f * scale, cy + 8.2f * scale,
+            cx + 1.8f * scale, cy + 6.6f * scale,
+        )
+    }
+
+    fun drawSparkleIcon(
+        shapes: ShapeRenderer,
+        cx: Float,
+        cy: Float,
+        color: Color,
+        scale: Float = 1f,
+    ) {
+        shapes.color = color
+        drawFourPointStar(shapes, cx - 1.6f * scale, cy - 1.0f * scale, 8.6f * scale, 2.5f * scale)
+        drawFourPointStar(shapes, cx + 6.0f * scale, cy + 5.6f * scale, 3.8f * scale, 1.2f * scale)
+    }
+
+    fun drawTrashIcon(
+        shapes: ShapeRenderer,
+        cx: Float,
+        cy: Float,
+        color: Color,
+        bgCutout: Color,
+        scale: Float = 1f,
+    ) {
+        // Lid bar + top handle
+        GameUiPrimitives.drawRoundedRectFilled(
+            shapes, cx - 8.0f * scale, cy + 4.4f * scale, 16.0f * scale, 2.6f * scale, 1.1f * scale, color,
+        )
+        GameUiPrimitives.drawRoundedRectFilled(
+            shapes, cx - 3.2f * scale, cy + 6.4f * scale, 6.4f * scale, 2.4f * scale, 1.0f * scale, color,
+        )
+        // Tapered bin body
+        shapes.color = color
+        drawQuad(
+            shapes,
+            cx - 6.2f * scale, cy + 3.2f * scale,
+            cx + 6.2f * scale, cy + 3.2f * scale,
+            cx + 5.0f * scale, cy - 8.4f * scale,
+            cx - 5.0f * scale, cy - 8.4f * scale,
+        )
+        // Slit cutouts
+        shapes.color = bgCutout
+        shapes.rect(cx - 2.7f * scale, cy - 6.0f * scale, 1.7f * scale, 6.8f * scale)
+        shapes.rect(cx + 1.0f * scale, cy - 6.0f * scale, 1.7f * scale, 6.8f * scale)
+    }
+
+    private fun drawFourPointStar(
+        shapes: ShapeRenderer,
+        cx: Float,
+        cy: Float,
+        outerR: Float,
+        innerR: Float,
+    ) {
+        shapes.triangle(cx, cy + outerR, cx - innerR, cy, cx + innerR, cy)
+        shapes.triangle(cx, cy - outerR, cx - innerR, cy, cx + innerR, cy)
+        shapes.triangle(cx - outerR, cy, cx, cy + innerR, cx, cy - innerR)
+        shapes.triangle(cx + outerR, cy, cx, cy + innerR, cx, cy - innerR)
+    }
+
     private fun drawPrecomputedArc(
         shapes: ShapeRenderer,
         cx: Float,
